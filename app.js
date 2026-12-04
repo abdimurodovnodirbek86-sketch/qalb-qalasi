@@ -30,7 +30,12 @@ const floorOf = s => s <= 30 ? 1 : s <= 60 ? 2 : s <= 85 ? 3 : 4;
 
 /* ---------- helpers ---------- */
 const D = {
-  async g(p) { const r = await fetch(`${cfg.db}/${p}.json`); return r.json(); },
+  async g(p) {
+    const r = await fetch(`${cfg.db}/${p}.json`);
+    const j = await r.json();
+    if (j && typeof j === 'object' && j.error) throw new Error(j.error);
+    return j;
+  },
   async p(p, v) { await fetch(`${cfg.db}/${p}.json`, { method: 'PUT', body: JSON.stringify(v) }); },
   async u(p, v) { await fetch(`${cfg.db}/${p}.json`, { method: 'PATCH', body: JSON.stringify(v) }); },
   async a(p, v) { const r = await fetch(`${cfg.db}/${p}.json`, { method: 'POST', body: JSON.stringify(v) }); return (await r.json()).name; }
@@ -327,4 +332,4 @@ async function igStory() {
   } catch (e) { toast('Bekor qilindi'); }
 }
 
-init();
+init().catch(e => view(`<div class="glass pad"><h2>⚠️ Ulanish xatosi</h2><p>${esc(e.message)}</p><p class="mut">Baza havolasi (DATABASE_URL): ${esc(cfg.db || "BO'SH")}</p><p class="mut">Firebase → Realtime Database → Rules da .read va .write true bo'lishi kerak.</p><button class="btn gold" onclick="location.reload()">Qayta urinish</button></div>`));
