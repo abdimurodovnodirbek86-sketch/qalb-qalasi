@@ -73,7 +73,17 @@ const getQs = cs => {
 };
 
 /* ---------- init & nav ---------- */
+function addSnow() {
+  const sky = document.querySelector('.sky');
+  for (let i = 0; i < 26; i++) {
+    const f = document.createElement('i'); f.className = 'flake';
+    const z = 2 + Math.random() * 5;
+    f.style.cssText = `left:${Math.random() * 100}%;width:${z}px;height:${z}px;animation-duration:${6 + Math.random() * 9}s;animation-delay:-${Math.random() * 12}s;opacity:${.4 + Math.random() * .5}`;
+    sky.appendChild(f);
+  }
+}
 async function init() {
+  addSnow();
   cfg = await (await fetch('/config.json')).json();
   $('#who').innerHTML = av(me, 26) + esc(me.name.split(' ')[0]);
   const u = await D.g('users/' + me.id);
@@ -112,16 +122,33 @@ function tierPath(ya, yb, w) {
   d += ` C ${200 - w * .9} ${yb - h * .3}, ${200 - w * .35} ${ya + h * .3}, 200 ${ya} Z`;
   return d;
 }
+const CONE = { ay: 100, by: 640, hb: 160 };
+const hwAt = y => CONE.hb * (y - CONE.ay) / (CONE.by - CONE.ay);
+const LAYERS = [[100, 185], [150, 245], [205, 305], [260, 365], [315, 425], [370, 485], [425, 545], [480, 605], [535, 652]];
 const TREE = [
-  { f: 4, ya: 92, yb: 215, w: 82, y: 172, r: 22, xs: [172, 228] },
-  { f: 3, ya: 170, yb: 300, w: 112, y: 255, r: 20, xs: [140, 200, 260] },
-  { f: 2, ya: 250, yb: 400, w: 148, y: 350, r: 19, xs: [100, 165, 235, 300] },
-  { f: 1, ya: 345, yb: 505, w: 182, y: 450, r: 18, xs: [62, 131, 200, 269, 338] }
+  { f: 4, y: 200, r: 16, xs: [178, 222] },
+  { f: 3, y: 330, r: 15, xs: [145, 200, 255] },
+  { f: 2, y: 440, r: 15, xs: [105, 152, 200, 248, 295] },
+  { f: 1, y: 555, r: 15, xs: [85, 130, 175, 225, 270, 315] }
 ];
 const rg = (id, a, b) => `<radialGradient id="${id}" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`;
 const fillOf = (f, i) => f === 4 ? 'bGold' : f === 3 ? 'bRuby' : f === 2 ? (i % 2 ? 'bBlue' : 'bEmer') : (i % 2 ? 'bViolet' : 'bBronze');
 const strokeOf = f => f >= 3 ? '#ffd36b' : '#dfe6ff';
 const legendHTML = () => `<div class="legend glass">${[4, 3, 2, 1].map(f => `<span><i class="dot d${f}"></i>${['', '0–30%', '31–60%', '61–85%', '86–100%'][f]} · ${FL[f].r}</span>`).join('')}</div>`;
+function legendModal() { modal(`<h2>🎄 Darajalar</h2>${legendHTML()}<p class="mut">Do'stingiz testda qancha ball olsa, archaning shu shoxiga osiladi. Sharchani bossangiz, uning natijasi va maktubi ochiladi.</p>`); }
+
+function layerGeom(yt, yb) {
+  const hwt = hwAt(yt), hwb = hwAt(yb) + 8;
+  const n = Math.max(2, Math.round(hwb * 2 / 40)), sw = (2 * hwb) / n;
+  let d = `M${(200 - hwt).toFixed(1)} ${yt} L${(200 + hwt).toFixed(1)} ${yt} L${(200 + hwb).toFixed(1)} ${yb - 6}`;
+  const dots = [];
+  for (let i = 0; i < n; i++) {
+    const xs = 200 + hwb - sw * i, x1 = xs - sw, cx = xs - sw / 2;
+    d += ` Q${cx.toFixed(1)} ${yb + 14} ${x1.toFixed(1)} ${yb - 6}`;
+    [.25, .75].forEach(u => dots.push([(1 - u) * (1 - u) * xs + 2 * (1 - u) * u * cx + u * u * x1, (1 - u) * (1 - u) * (yb - 6) + 2 * (1 - u) * u * (yb + 14) + u * u * (yb - 6)]));
+  }
+  return { d: d + ' Z', dots };
+}
 
 function treeSVG(vs) {
   const fl = { 1: [], 2: [], 3: [], 4: [] };
@@ -130,67 +157,59 @@ function treeSVG(vs) {
   let s = '', n = 0;
   const cols = ['#ff4d6d', '#ffd36b', '#4dd2ff', '#b57bff', '#5dffa0', '#ff9f43'];
 
-  s += `<rect x="186" y="480" width="28" height="50" fill="#5a3a1e"/>`;
-  for (let i = 3; i >= 0; i--) {
-    const t = TREE[i], d = tierPath(t.ya, t.yb, t.w);
-    s += `<path d="${d}" fill="url(#tg)" stroke="#0a4a2a" stroke-width="2.5" filter="url(#sh)"/><path d="${d}" fill="url(#tl)"/>`;
+  s += `<ellipse cx="200" cy="716" rx="150" ry="8" fill="#c7cde0" opacity=".45"/><rect x="188" y="640" width="24" height="20" fill="#5a3a1e"/>`;
+  let bulbs = '';
+  for (let i = LAYERS.length - 1; i >= 0; i--) {
+    const g = layerGeom(LAYERS[i][0], LAYERS[i][1]);
+    s += `<path d="${g.d}" transform="translate(0,5)" fill="#0b4526"/><path d="${g.d}" fill="url(#tg)" stroke="#0c4a28" stroke-width="2"/><path d="${g.d}" fill="url(#tl)"/>`;
+    g.dots.forEach(([x, y], j) => {
+      bulbs += `<circle class="bulb" cx="${x.toFixed(1)}" cy="${(y + 2).toFixed(1)}" r="3.4" fill="${cols[(i + j) % cols.length]}" style="animation-delay:${((j * .31 + i * .17) % 2).toFixed(2)}s"/>`;
+    });
   }
-  // oltin lenta
-  s += `<path d="M200 104 Q 222 128 178 150 T 232 205 T 150 245 T 258 300 T 130 345 T 280 400 T 110 440 T 290 500" fill="none" stroke="url(#gold)" stroke-width="3.5" stroke-linecap="round" opacity=".9"/>`;
-  // girlyanda
-  [[0, 130], [1, 208], [2, 303], [3, 405]].forEach(([i, y0]) => {
-    const t = TREE[i], hw = t.w * ((y0 - t.ya) / (t.yb - t.ya)) * .88, x0 = 200 - hw, x1 = 200 + hw, cy = y0 + 30;
-    s += `<path d="M${x0.toFixed(1)} ${y0} Q200 ${cy} ${x1.toFixed(1)} ${y0}" fill="none" stroke="#ffd36b" stroke-width="1.6" opacity=".8"/>`;
-    for (let j = 0; j < 8; j++) {
-      const u = j / 7, bx = (1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * 200 + u * u * x1, by = (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * cy + u * u * y0;
-      s += `<circle class="bulb" cx="${bx.toFixed(1)}" cy="${(by + 3).toFixed(1)}" r="3.6" fill="${cols[(i + j) % cols.length]}" style="animation-delay:${(j * .37 + i * .2).toFixed(2)}s"/>`;
-    }
-  });
+  s += bulbs;
+  // yulduz, nurlar va toj
+  let rays = '';
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; rays += `<line x1="${(200 + 28 * Math.cos(a)).toFixed(1)}" y1="${(56 + 28 * Math.sin(a)).toFixed(1)}" x2="${(200 + 44 * Math.cos(a)).toFixed(1)}" y2="${(56 + 44 * Math.sin(a)).toFixed(1)}" stroke="#ffe9a0" stroke-width="4" stroke-linecap="round" opacity=".7"/>`; }
+  s += `<g class="rays">${rays}</g><circle class="star" cx="200" cy="56" r="36" fill="url(#glow)"/><polygon class="star" points="${starPts(200, 56, 22, 9)}" fill="url(#gold)" stroke="#fff3b0" stroke-width="1.5"/>`;
+  s += `<path d="M184 108 L188 92 L196 100 L200 88 L204 100 L212 92 L216 108 Z" fill="url(#gold)" stroke="#a66b00" stroke-width="1"/>`;
   // tuvak
-  s += `<rect x="128" y="518" width="144" height="20" rx="8" fill="url(#pot)" stroke="#ffd36b" stroke-width="2"/>`;
-  s += `<path d="M138 538 L262 538 L248 592 Q200 602 152 592 Z" fill="url(#pot)" stroke="#ffd36b" stroke-width="2"/>`;
-  s += `<polygon points="200,548 214,567 200,586 186,567" fill="#ffd36b"/><polygon points="160,552 169,565 160,578 151,565" fill="#ffd36b" opacity=".85"/><polygon points="240,552 249,565 240,578 231,565" fill="#ffd36b" opacity=".85"/>`;
-  // yulduz va toj
-  s += `<circle class="star" cx="200" cy="58" r="36" fill="url(#glow)"/><polygon class="star" points="${starPts(200, 58, 22, 9)}" fill="url(#gold)" stroke="#fff3b0" stroke-width="1.5"/>`;
-  s += `<path d="M184 104 L188 88 L196 96 L200 84 L204 96 L212 88 L216 104 Z" fill="url(#gold)" stroke="#a66b00" stroke-width="1"/>`;
-  // qor / uchqunlar
-  for (let i = 0; i < 16; i++) s += `<circle class="bulb" cx="${(i * 97 + 30) % 390 + 5}" cy="${(i * 53 + 20) % 600}" r="1.6" fill="#fff" style="animation-delay:${(i * .23).toFixed(2)}s"/>`;
+  s += `<rect x="136" y="654" width="128" height="16" rx="6" fill="url(#gold)" stroke="#a66b00" stroke-width="1.5"/><path d="M144 670 L256 670 L246 714 L154 714 Z" fill="#1d6fa5" stroke="#a66b00" stroke-width="1.5"/>`;
+  [0, 1, 2, 3, 4].forEach(k => { const x = 164 + k * 18; s += `<polygon points="${x},674 ${x + 9},686 ${x},698 ${x - 9},686" fill="${k % 2 ? '#ffd36b' : '#e0243a'}"/>`; });
+  for (let i = 0; i < 16; i++) s += `<circle class="bulb" cx="${(i * 97 + 30) % 390 + 5}" cy="${(i * 53 + 20) % 620}" r="1.6" fill="#fff" style="animation-delay:${(i * .23).toFixed(2)}s"/>`;
 
   // sharchalar
   TREE.forEach(t => {
     const list = fl[t.f], cap = t.xs.length, over = list.length > cap;
     const show = over ? list.slice(0, cap - 1) : list;
-    const dy = [0, 8, -4, 8, 0];
+    const dy = [0, 8, -4, 8, 0, -4];
     show.forEach((v, i) => {
       n++;
       const cx = t.xs[i], cy = t.y + dy[i], r = t.r, nm = esc((v.name || '').split(' ')[0].slice(0, 9));
       s += `<g class="ball" onclick="showBall('${esc(v.k)}')" style="animation-delay:${(n % 5) * .4}s">`;
-      if (t.f === 4) s += `<text x="${cx}" y="${cy - r - 2}" text-anchor="middle" font-size="20">👑</text>`;
-      else s += `<line x1="${cx}" y1="${cy - r - 9}" x2="${cx}" y2="${cy - r}" stroke="#ffd36b" stroke-width="2"/><rect x="${cx - 4}" y="${cy - r - 13}" width="8" height="6" rx="2" fill="#ffd36b"/>`;
-      s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${fillOf(t.f, i)})" stroke="${strokeOf(t.f)}" stroke-width="3"/>`;
-      s += `<clipPath id="cp${n}"><circle cx="${cx}" cy="${cy}" r="${r - 4}"/></clipPath>`;
-      s += v.photo ? `<image href="${esc(v.photo)}" x="${cx - r + 4}" y="${cy - r + 4}" width="${2 * r - 8}" height="${2 * r - 8}" clip-path="url(#cp${n})" preserveAspectRatio="xMidYMid slice"/>` : `<text x="${cx}" y="${cy + 6}" text-anchor="middle" fill="#fff" font-size="${r}" font-weight="700">${esc((v.name || '?')[0])}</text>`;
+      if (t.f === 4) s += `<text x="${cx}" y="${cy - r - 2}" text-anchor="middle" font-size="16">👑</text>`;
+      else s += `<line x1="${cx}" y1="${cy - r - 8}" x2="${cx}" y2="${cy - r}" stroke="#ffd36b" stroke-width="1.8"/><rect x="${cx - 3.5}" y="${cy - r - 11}" width="7" height="5" rx="2" fill="#ffd36b"/>`;
+      s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${fillOf(t.f, i)})" stroke="${strokeOf(t.f)}" stroke-width="2.6"/>`;
+      s += `<clipPath id="cp${n}"><circle cx="${cx}" cy="${cy}" r="${r - 3.5}"/></clipPath>`;
+      s += v.photo ? `<image href="${esc(v.photo)}" x="${cx - r + 3.5}" y="${cy - r + 3.5}" width="${2 * r - 7}" height="${2 * r - 7}" clip-path="url(#cp${n})" preserveAspectRatio="xMidYMid slice"/>` : `<text x="${cx}" y="${cy + 5}" text-anchor="middle" fill="#fff" font-size="${r}" font-weight="700">${esc((v.name || '?')[0])}</text>`;
       s += `<ellipse cx="${cx - r * .38}" cy="${cy - r * .5}" rx="${r * .32}" ry="${r * .17}" fill="#fff" opacity=".3"/>`;
-      s += `<text x="${cx}" y="${cy + r + 11}" text-anchor="middle" fill="#fff" font-size="9" font-weight="600" stroke="#05200f" stroke-width="2.5" paint-order="stroke">${nm}</text></g>`;
+      s += `<text x="${cx}" y="${cy + r + 10}" text-anchor="middle" fill="#fff" font-size="8.5" font-weight="700" stroke="#05200f" stroke-width="2.4" paint-order="stroke">${nm}</text></g>`;
     });
     if (over) {
       const i = cap - 1, cx = t.xs[i], cy = t.y + dy[i];
-      s += `<circle cx="${cx}" cy="${cy}" r="${t.r}" fill="#1a2250" stroke="#ffd36b" stroke-width="2.5"/><text x="${cx}" y="${cy + 5}" text-anchor="middle" fill="#ffd36b" font-size="13" font-weight="700">+${list.length - cap + 1}</text>`;
+      s += `<circle cx="${cx}" cy="${cy}" r="${t.r}" fill="#1a2250" stroke="#ffd36b" stroke-width="2.2"/><text x="${cx}" y="${cy + 4.5}" text-anchor="middle" fill="#ffd36b" font-size="12" font-weight="700">+${list.length - cap + 1}</text>`;
     } else {
-      for (let i = show.length; i < cap; i++) s += `<circle cx="${t.xs[i]}" cy="${t.y + dy[i]}" r="7" fill="#fff" opacity=".14"/>`;
+      for (let i = show.length; i < cap; i++) s += `<circle cx="${t.xs[i]}" cy="${t.y + dy[i]}" r="5.5" fill="#fff" opacity=".16"/>`;
     }
   });
 
   const defs = `<defs>
-<linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3cc06f"/><stop offset=".6" stop-color="#1c8a4d"/><stop offset="1" stop-color="#0d5a33"/></linearGradient>
-<linearGradient id="tl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9dffc0" stop-opacity=".35"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient>
+<linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fae61"/><stop offset="1" stop-color="#16743f"/></linearGradient>
+<linearGradient id="tl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9dffc0" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".32"/></linearGradient>
 <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".5" stop-color="#ffd36b"/><stop offset="1" stop-color="#d89a1a"/></linearGradient>
-<linearGradient id="pot" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8a0e1b"/><stop offset=".5" stop-color="#e0243a"/><stop offset="1" stop-color="#7a0a14"/></linearGradient>
-<radialGradient id="glow"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".8"/><stop offset="1" stop-color="#ffd36b" stop-opacity="0"/></radialGradient>
-<filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#000" flood-opacity=".5"/></filter>
+<radialGradient id="glow"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".85"/><stop offset="1" stop-color="#ffd36b" stop-opacity="0"/></radialGradient>
 ${rg('bGold', '#fff3b0', '#d89a1a')}${rg('bRuby', '#ff8fa0', '#b3122a')}${rg('bEmer', '#8dffc4', '#0a8f55')}${rg('bBlue', '#a5e4ff', '#1a6fc4')}${rg('bViolet', '#d6b8ff', '#6a2fc4')}${rg('bBronze', '#ffcf9a', '#a8581a')}
 </defs>`;
-  return `<svg id="cs" viewBox="0 0 400 610" xmlns="http://www.w3.org/2000/svg">${defs}${s}</svg>`;
+  return `<svg id="cs" viewBox="0 0 400 724" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">${defs}${s}</svg>`;
 }
 
 function showBall(k) {
@@ -205,7 +224,7 @@ function showBall(k) {
 
 function setZoom(d) {
   zoom = Math.min(3, Math.max(1, zoom + d));
-  const e = $('#cs'); if (e) e.style.width = (zoom * 100) + '%';
+  const e = $('#cs'); if (e) { e.style.width = (zoom * 100) + '%'; e.style.height = (zoom * 100) + '%'; }
 }
 async function openCastle(oid) {
   view('<div class="load">Archa yuklanmoqda…</div>');
@@ -229,13 +248,16 @@ async function openCastle(oid) {
       bridge = `<div class="glass bridge">${av(me, 44)}<div class="beam"></div>${av(ow, 44)}<p><b>🌉 Juftlik Ko'prigi ochildi!</b><br><span class="mut">Ikkalangiz bir-biringizni 85%+ taniysiz</span></p><button class="btn gold" onclick="chest('${esc(oid)}')">💎 Bizning Archamiz sandig'i</button></div>`;
     }
   }
+  const shareTxt = "Archamga kir — meni qanchalik taniysan? 🎄";
   const btns = own
-    ? `<button class="btn gold" onclick="go('share')">✨ Archamni ulashish</button><button class="btn" onclick="setup()">✏️ Javoblarimni o'zgartirish</button>`
-    : `<button class="btn gold" onclick="startTest('${esc(oid)}')">🎯 ${mine ? 'Testni qayta yechish' : 'Testni yechish'}</button><div class="grid2"><button class="btn" onclick="light('${esc(oid)}')">✨ Nur (${likes})</button><button class="btn" onclick="writeLetter('${esc(oid)}')">💌 Maktub</button></div>${mine ? `<p class="mut" style="text-align:center">Sizning natijangiz: ${mine.score}% · ${FL[floorOf(mine.score)].r}</p>` : ''}`;
-  view(`<div class="glass owner">${av(ow, 56)}<div><b>${esc(ow.name)}</b><br><span class="badge t-${t.k}">${t.i} ${rank ? rank + '-o\'rin · ' : ''}${t.n}</span></div></div>
-  ${bridge}
-  <div class="glass castle-scroll"><div class="zoom"><button onclick="setZoom(.5)">+</button><button onclick="setZoom(-.5)">−</button></div>${treeSVG(vs)}</div>${legendHTML()}
-  <p class="mut" style="text-align:center">Quvvat: ${ow.power || 0} · Mehmonlar: ${Object.keys(vs || {}).length}</p>${btns}`);
+    ? `<button class="btn gold" onclick="shareLink(link('ref_${esc(me.id)}'),'${shareTxt}')">Do'stlar va guruhlarga</button><div class="grid2"><button class="btn ig" onclick="igStory()">📸 Instagram Story</button><button class="btn" onclick="tgStory()">📲 Telegram Story</button></div><div class="mut" style="text-align:center;padding:4px" onclick="setup()">✏️ Javoblarimni o'zgartirish</div>`
+    : `<button class="btn gold" onclick="startTest('${esc(oid)}')">🎯 ${mine ? 'Testni qayta yechish' : 'Testni yechish'}</button><div class="grid2"><button class="btn" onclick="light('${esc(oid)}')">✨ Nur (${likes})</button><button class="btn" onclick="writeLetter('${esc(oid)}')">💌 Maktub</button></div>${mine ? `<div class="mut" style="text-align:center">Sizning natijangiz: ${mine.score}% · ${FL[floorOf(mine.score)].r}</div>` : ''}`;
+  view(`<div class="stage"><div class="banner">${esc(ow.name)}ning archasi</div>
+  <div class="zoom"><button onclick="setZoom(.5)">+</button><button onclick="setZoom(-.5)">−</button></div>
+  <button class="infob" onclick="legendModal()">ℹ️</button>
+  <div class="castle-scroll">${treeSVG(vs)}</div></div>
+  <div class="sheet2"><div class="mut" style="text-align:center;margin-bottom:4px">${t.i} ${rank ? rank + '-o\'rin · ' : ''}${t.n} · Quvvat ${ow.power || 0} · Mehmon ${Object.keys(vs || {}).length}</div>${btns}</div>
+  ${bridge}`);
 }
 
 /* ---------- setup ---------- */
