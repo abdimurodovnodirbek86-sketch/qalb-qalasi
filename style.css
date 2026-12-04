@@ -73,3 +73,20 @@ input,textarea,select{width:100%;padding:12px;margin:5px 0;border-radius:12px;bo
 .legend{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px;font-size:12px;margin-bottom:8px}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
 .d4{background:#ffd36b}.d3{background:#ff4d6d}.d2{background:#2ee59d}.d1{background:#b57bff}
+
+/* ---- Archa ekrani (ekranga sig'adigan) ---- */
+.stage{position:relative;height:calc(100dvh - 56px - 84px - 200px);min-height:320px;margin:0 -14px}
+.stage .castle-scroll{position:absolute;left:0;right:0;top:44px;bottom:0;max-height:none;margin:0;border-radius:0;background:transparent;overflow:auto}
+.stage #cs{width:100%;height:100%;display:block}
+.stage .zoom{position:absolute;float:none;top:auto;right:10px;bottom:10px;margin:0}
+.banner{position:absolute;top:4px;left:50%;transform:translateX(-50%);z-index:3;max-width:92%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:8px 22px;border-radius:14px;font-weight:800;font-size:17px;color:#fff;background:linear-gradient(#ff5a64,#d92a3c);box-shadow:0 5px 0 #a51a2a,0 9px 16px rgba(0,0,0,.4)}
+.infob{position:absolute;left:10px;bottom:10px;z-index:3;width:38px;height:38px;border-radius:12px;border:1px solid rgba(255,211,107,.5);background:rgba(8,10,35,.7);font-size:18px}
+.sheet2{margin:0 -14px;padding:12px 14px 8px;background:#fdf3df;color:#3a2200;border-radius:24px 24px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.35)}
+.sheet2 .mut{color:#7a6a4a}
+.sheet2 .btn{margin:6px 0;padding:13px;border-radius:18px;box-shadow:0 4px 0 rgba(0,0,0,.22);color:#3a2200;background:#fff;border:1px solid #eadfc8}
+.sheet2 .btn.gold{color:#2a1a00;background:linear-gradient(#ffd36b,#f6a91c);border:0;box-shadow:0 4px 0 #c07d08}
+.sheet2 .btn.ig{color:#fff;background:linear-gradient(90deg,#ffb347,#ff7a1a,#d4237a);border:0;box-shadow:0 4px 0 #9c1a56}
+.flake{position:absolute;top:-10px;border-radius:50%;background:#fff;animation:fall linear infinite}
+@keyframes fall{to{transform:translate3d(24px,105vh,0)}}
+.rays{animation:spin 14s linear infinite;transform-box:fill-box;transform-origin:center}
+@keyframes spin{to{transform:rotate(360deg)}}
