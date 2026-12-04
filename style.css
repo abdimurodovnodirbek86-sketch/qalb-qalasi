@@ -61,3 +61,15 @@ input,textarea,select{width:100%;padding:12px;margin:5px 0;border-radius:12px;bo
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);z-index:30;padding:10px 16px;border-radius:99px;background:rgba(255,211,107,.95);color:#2a1a00;font-weight:700;opacity:0;pointer-events:none;transition:.25s}
 .toast.on{opacity:1;transform:translateX(-50%)}
 .letter{padding:12px;margin-bottom:8px}
+
+/* ---- Qalb Archasi ---- */
+.castle-scroll{max-height:74vh;background:radial-gradient(ellipse at 50% 30%,rgba(60,90,200,.25),transparent 70%);border:0;box-shadow:none;overflow:auto}
+.bulb{animation:blink 1.8s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:.3}50%{opacity:1}}
+.star{animation:pulse 2.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(1.14);opacity:1}}
+.ball{cursor:pointer;animation:sway 4.5s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 0}
+@keyframes sway{from{transform:rotate(-2.5deg)}to{transform:rotate(2.5deg)}}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px;font-size:12px;margin-bottom:8px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.d4{background:#ffd36b}.d3{background:#ff4d6d}.d2{background:#2ee59d}.d1{background:#b57bff}
