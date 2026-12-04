@@ -21,10 +21,10 @@ const QS = [
   { q: "Sizni nima eng ko'p kuldiradi?", o: ["Do'stlar hazili", "Bolalik xotiralari", "Qiziq videolar", "Kichik quvonchlar"] }
 ];
 const FL = [null,
-  { n: "Qal'a Darvozasi", r: "Yangi Tanish" },
-  { n: "Xotiralar Zali", r: "Yaqin Do'st" },
-  { n: "Sirlar Xonasi", r: "Sirdosh" },
-  { n: "Qalb Toji", r: "Qalb Kaliti Egasi" }
+  { n: "Pastki shoxlar", r: "Yangi Tanish" },
+  { n: "O'rta shoxlar", r: "Yaqin Do'st" },
+  { n: "Yuqori shoxlar", r: "Sirdosh" },
+  { n: "Oltin Yulduz", r: "Qalb Kaliti Egasi" }
 ];
 const floorOf = s => s <= 30 ? 1 : s <= 60 ? 2 : s <= 85 ? 3 : 4;
 
@@ -54,7 +54,7 @@ const shareLink = (url, text) => {
 const notify = b => fetch('/api/notify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: tg ? tg.initData : '', ...b }) }).catch(() => {});
 
 function tier(rank, u) {
-  if (rank >= 1 && rank <= 10) return { k: 'gold', n: "Oltin va Olmos qavat", i: '💎' };
+  if (rank >= 1 && rank <= 10) return { k: 'gold', n: "Oltin Yulduz · Oltin va Olmos qavat", i: '⭐' };
   if (u && Date.now() - (u.createdAt || 0) < 172800000) return { k: 'bronze', n: "Bronza / Shamchiroq qavati", i: '🕯️' };
   if (rank <= 100) return { k: 'ruby', n: "Yoqut qavat", i: '❤️' };
   if (rank <= 1000) return { k: 'emerald', n: "Zumrad qavat", i: '💚' };
@@ -94,45 +94,128 @@ function go(t) {
 }
 
 /* ---------- castle ---------- */
-function castleSVG(vs) {
-  const fl = { 1: [], 2: [], 3: [], 4: [] };
-  Object.values(vs || {}).forEach(v => fl[floorOf(v.score || 0)].push(v));
-  const G = [null, { y: 410, x: 20, w: 360, n: 6 }, { y: 290, x: 40, w: 320, n: 6 }, { y: 170, x: 70, w: 260, n: 5 }, { y: 60, x: 110, w: 180, n: 3 }];
-  let n = 0, s = '';
-  for (let f = 1; f <= 4; f++) {
-    const g = G[f], list = fl[f];
-    s += `<rect x="${g.x}" y="${g.y}" width="${g.w}" height="${f === 1 ? 130 : 110}" rx="10" fill="url(#wall)" stroke="#ffd36b" stroke-width="2"/>`;
-    for (let k = 0; k < g.w / 20; k++) s += `<rect x="${g.x + k * 20 + 3}" y="${g.y - 8}" width="12" height="10" fill="#2a3080" stroke="#ffd36b" stroke-width="1"/>`;
-    s += `<text x="${g.x + g.w / 2}" y="${g.y + 16}" text-anchor="middle" fill="#ffd36b" font-size="10" font-weight="700">${f}-qavat · ${FL[f].n}</text>`;
-    const show = list.length > g.n ? list.slice(0, g.n - 1) : list;
-    show.forEach((v, i) => {
-      const cx = g.x + g.w * (i + 1) / (g.n + 1), cy = g.y + 52;
-      n++;
-      s += `<clipPath id="c${n}"><circle cx="${cx}" cy="${cy}" r="17"/></clipPath><circle class="win" cx="${cx}" cy="${cy}" r="19" fill="#1a2250" stroke="#ffd36b" stroke-width="2.5"/>`;
-      s += v.photo ? `<image href="${esc(v.photo)}" x="${cx - 17}" y="${cy - 17}" width="34" height="34" clip-path="url(#c${n})" preserveAspectRatio="xMidYMid slice"/>` : `<text x="${cx}" y="${cy + 6}" text-anchor="middle" fill="#ffd36b" font-size="16" font-weight="700">${esc((v.name || '?')[0])}</text>`;
-      s += `<text x="${cx}" y="${cy + 33}" text-anchor="middle" fill="#fff" font-size="8">${esc((v.name || '').split(' ')[0].slice(0, 9))}</text>`;
-    });
-    if (list.length > g.n) {
-      const i = g.n - 1, cx = g.x + g.w * (i + 1) / (g.n + 1), cy = g.y + 52;
-      s += `<circle cx="${cx}" cy="${cy}" r="19" fill="#2a3080" stroke="#ffd36b" stroke-width="2"/><text x="${cx}" y="${cy + 5}" text-anchor="middle" fill="#ffd36b" font-size="13" font-weight="700">+${list.length - g.n + 1}</text>`;
-    }
+function starPts(cx, cy, R, r) {
+  let p = '';
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r : R;
+    p += `${(cx + rr * Math.cos(a)).toFixed(1)},${(cy + rr * Math.sin(a)).toFixed(1)} `;
   }
-  s += `<path d="M175 540 v-48 a25 25 0 0 1 50 0 v48z" fill="#0a0d2e" stroke="#ffd36b" stroke-width="2"/>`;
-  s += `<polygon points="110,60 200,10 290,60" fill="#3a2a8a" stroke="#ffd36b" stroke-width="2"/><text x="200" y="40" text-anchor="middle" font-size="30" class="win">👑</text>`;
-  return `<svg id="cs" viewBox="0 0 400 560" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d3485"/><stop offset="1" stop-color="#171c52"/></linearGradient></defs>${s}</svg>`;
+  return p;
 }
+function tierPath(ya, yb, w) {
+  const n = 4, sw = (2 * w) / n, h = yb - ya;
+  let d = `M200 ${ya} C ${200 + w * .35} ${ya + h * .3}, ${200 + w * .9} ${yb - h * .3}, ${200 + w} ${yb - 6}`;
+  for (let i = 0; i < n; i++) {
+    const x1 = 200 + w - sw * (i + 1);
+    d += ` Q ${x1 + sw / 2} ${yb + 24}, ${x1} ${yb - 6}`;
+  }
+  d += ` C ${200 - w * .9} ${yb - h * .3}, ${200 - w * .35} ${ya + h * .3}, 200 ${ya} Z`;
+  return d;
+}
+const TREE = [
+  { f: 4, ya: 92, yb: 215, w: 82, y: 172, r: 22, xs: [172, 228] },
+  { f: 3, ya: 170, yb: 300, w: 112, y: 255, r: 20, xs: [140, 200, 260] },
+  { f: 2, ya: 250, yb: 400, w: 148, y: 350, r: 19, xs: [100, 165, 235, 300] },
+  { f: 1, ya: 345, yb: 505, w: 182, y: 450, r: 18, xs: [62, 131, 200, 269, 338] }
+];
+const rg = (id, a, b) => `<radialGradient id="${id}" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`;
+const fillOf = (f, i) => f === 4 ? 'bGold' : f === 3 ? 'bRuby' : f === 2 ? (i % 2 ? 'bBlue' : 'bEmer') : (i % 2 ? 'bViolet' : 'bBronze');
+const strokeOf = f => f >= 3 ? '#ffd36b' : '#dfe6ff';
+const legendHTML = () => `<div class="legend glass">${[4, 3, 2, 1].map(f => `<span><i class="dot d${f}"></i>${['', '0–30%', '31–60%', '61–85%', '86–100%'][f]} · ${FL[f].r}</span>`).join('')}</div>`;
+
+function treeSVG(vs) {
+  const fl = { 1: [], 2: [], 3: [], 4: [] };
+  Object.entries(vs || {}).forEach(([k, v]) => fl[floorOf(v.score || 0)].push({ k, ...v }));
+  Object.values(fl).forEach(a => a.sort((x, y) => (y.score || 0) - (x.score || 0)));
+  let s = '', n = 0;
+  const cols = ['#ff4d6d', '#ffd36b', '#4dd2ff', '#b57bff', '#5dffa0', '#ff9f43'];
+
+  s += `<rect x="186" y="480" width="28" height="50" fill="#5a3a1e"/>`;
+  for (let i = 3; i >= 0; i--) {
+    const t = TREE[i], d = tierPath(t.ya, t.yb, t.w);
+    s += `<path d="${d}" fill="url(#tg)" stroke="#0a4a2a" stroke-width="2.5" filter="url(#sh)"/><path d="${d}" fill="url(#tl)"/>`;
+  }
+  // oltin lenta
+  s += `<path d="M200 104 Q 222 128 178 150 T 232 205 T 150 245 T 258 300 T 130 345 T 280 400 T 110 440 T 290 500" fill="none" stroke="url(#gold)" stroke-width="3.5" stroke-linecap="round" opacity=".9"/>`;
+  // girlyanda
+  [[0, 130], [1, 208], [2, 303], [3, 405]].forEach(([i, y0]) => {
+    const t = TREE[i], hw = t.w * ((y0 - t.ya) / (t.yb - t.ya)) * .88, x0 = 200 - hw, x1 = 200 + hw, cy = y0 + 30;
+    s += `<path d="M${x0.toFixed(1)} ${y0} Q200 ${cy} ${x1.toFixed(1)} ${y0}" fill="none" stroke="#ffd36b" stroke-width="1.6" opacity=".8"/>`;
+    for (let j = 0; j < 8; j++) {
+      const u = j / 7, bx = (1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * 200 + u * u * x1, by = (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * cy + u * u * y0;
+      s += `<circle class="bulb" cx="${bx.toFixed(1)}" cy="${(by + 3).toFixed(1)}" r="3.6" fill="${cols[(i + j) % cols.length]}" style="animation-delay:${(j * .37 + i * .2).toFixed(2)}s"/>`;
+    }
+  });
+  // tuvak
+  s += `<rect x="128" y="518" width="144" height="20" rx="8" fill="url(#pot)" stroke="#ffd36b" stroke-width="2"/>`;
+  s += `<path d="M138 538 L262 538 L248 592 Q200 602 152 592 Z" fill="url(#pot)" stroke="#ffd36b" stroke-width="2"/>`;
+  s += `<polygon points="200,548 214,567 200,586 186,567" fill="#ffd36b"/><polygon points="160,552 169,565 160,578 151,565" fill="#ffd36b" opacity=".85"/><polygon points="240,552 249,565 240,578 231,565" fill="#ffd36b" opacity=".85"/>`;
+  // yulduz va toj
+  s += `<circle class="star" cx="200" cy="58" r="36" fill="url(#glow)"/><polygon class="star" points="${starPts(200, 58, 22, 9)}" fill="url(#gold)" stroke="#fff3b0" stroke-width="1.5"/>`;
+  s += `<path d="M184 104 L188 88 L196 96 L200 84 L204 96 L212 88 L216 104 Z" fill="url(#gold)" stroke="#a66b00" stroke-width="1"/>`;
+  // qor / uchqunlar
+  for (let i = 0; i < 16; i++) s += `<circle class="bulb" cx="${(i * 97 + 30) % 390 + 5}" cy="${(i * 53 + 20) % 600}" r="1.6" fill="#fff" style="animation-delay:${(i * .23).toFixed(2)}s"/>`;
+
+  // sharchalar
+  TREE.forEach(t => {
+    const list = fl[t.f], cap = t.xs.length, over = list.length > cap;
+    const show = over ? list.slice(0, cap - 1) : list;
+    const dy = [0, 8, -4, 8, 0];
+    show.forEach((v, i) => {
+      n++;
+      const cx = t.xs[i], cy = t.y + dy[i], r = t.r, nm = esc((v.name || '').split(' ')[0].slice(0, 9));
+      s += `<g class="ball" onclick="showBall('${esc(v.k)}')" style="animation-delay:${(n % 5) * .4}s">`;
+      if (t.f === 4) s += `<text x="${cx}" y="${cy - r - 2}" text-anchor="middle" font-size="20">👑</text>`;
+      else s += `<line x1="${cx}" y1="${cy - r - 9}" x2="${cx}" y2="${cy - r}" stroke="#ffd36b" stroke-width="2"/><rect x="${cx - 4}" y="${cy - r - 13}" width="8" height="6" rx="2" fill="#ffd36b"/>`;
+      s += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#${fillOf(t.f, i)})" stroke="${strokeOf(t.f)}" stroke-width="3"/>`;
+      s += `<clipPath id="cp${n}"><circle cx="${cx}" cy="${cy}" r="${r - 4}"/></clipPath>`;
+      s += v.photo ? `<image href="${esc(v.photo)}" x="${cx - r + 4}" y="${cy - r + 4}" width="${2 * r - 8}" height="${2 * r - 8}" clip-path="url(#cp${n})" preserveAspectRatio="xMidYMid slice"/>` : `<text x="${cx}" y="${cy + 6}" text-anchor="middle" fill="#fff" font-size="${r}" font-weight="700">${esc((v.name || '?')[0])}</text>`;
+      s += `<ellipse cx="${cx - r * .38}" cy="${cy - r * .5}" rx="${r * .32}" ry="${r * .17}" fill="#fff" opacity=".3"/>`;
+      s += `<text x="${cx}" y="${cy + r + 11}" text-anchor="middle" fill="#fff" font-size="9" font-weight="600" stroke="#05200f" stroke-width="2.5" paint-order="stroke">${nm}</text></g>`;
+    });
+    if (over) {
+      const i = cap - 1, cx = t.xs[i], cy = t.y + dy[i];
+      s += `<circle cx="${cx}" cy="${cy}" r="${t.r}" fill="#1a2250" stroke="#ffd36b" stroke-width="2.5"/><text x="${cx}" y="${cy + 5}" text-anchor="middle" fill="#ffd36b" font-size="13" font-weight="700">+${list.length - cap + 1}</text>`;
+    } else {
+      for (let i = show.length; i < cap; i++) s += `<circle cx="${t.xs[i]}" cy="${t.y + dy[i]}" r="7" fill="#fff" opacity=".14"/>`;
+    }
+  });
+
+  const defs = `<defs>
+<linearGradient id="tg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3cc06f"/><stop offset=".6" stop-color="#1c8a4d"/><stop offset="1" stop-color="#0d5a33"/></linearGradient>
+<linearGradient id="tl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9dffc0" stop-opacity=".35"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".5" stop-color="#ffd36b"/><stop offset="1" stop-color="#d89a1a"/></linearGradient>
+<linearGradient id="pot" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8a0e1b"/><stop offset=".5" stop-color="#e0243a"/><stop offset="1" stop-color="#7a0a14"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".8"/><stop offset="1" stop-color="#ffd36b" stop-opacity="0"/></radialGradient>
+<filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#000" flood-opacity=".5"/></filter>
+${rg('bGold', '#fff3b0', '#d89a1a')}${rg('bRuby', '#ff8fa0', '#b3122a')}${rg('bEmer', '#8dffc4', '#0a8f55')}${rg('bBlue', '#a5e4ff', '#1a6fc4')}${rg('bViolet', '#d6b8ff', '#6a2fc4')}${rg('bBronze', '#ffcf9a', '#a8581a')}
+</defs>`;
+  return `<svg id="cs" viewBox="0 0 400 610" xmlns="http://www.w3.org/2000/svg">${defs}${s}</svg>`;
+}
+
+function showBall(k) {
+  const v = (window.VIS || {})[k];
+  if (!v) return;
+  const f = floorOf(v.score || 0);
+  const lt = (window.LET || []).filter(l => l.fromId === k && !l.anon).sort((a, b) => b.time - a.time)[0];
+  modal(`<div style="text-align:center">${av(v, 76)}<h2 style="margin-top:10px">${esc(v.name)}</h2><div class="big">${v.score || 0}%</div><span class="badge">${FL[f].n} · ${FL[f].r}</span></div>
+  ${lt ? `<div class="glass letter" style="margin-top:14px"><div class="mut">💌 Qalb Maktubi</div><p>${esc(lt.text)}</p></div>` : `<p class="mut" style="text-align:center;margin-top:12px">Ochiq maktub qoldirilmagan.</p>`}
+  ${k !== me.id ? `<button class="btn gold" onclick="closeModal();openCastle('${esc(k)}')">🎄 Archasiga mehmonga borish</button>` : ''}`);
+}
+
 function setZoom(d) {
   zoom = Math.min(3, Math.max(1, zoom + d));
   const e = $('#cs'); if (e) e.style.width = (zoom * 100) + '%';
 }
 async function openCastle(oid) {
-  view('<div class="load">Qal\'a yuklanmoqda…</div>');
+  view('<div class="load">Archa yuklanmoqda…</div>');
   zoom = 1;
   const own = oid === me.id;
-  const [cs, ow, vs, lk, all] = await Promise.all([D.g('castles/' + oid), D.g('users/' + oid), D.g('visits/' + oid), D.g('likes/' + oid), D.g('users')]);
+  const [cs, ow, vs, lk, all, lt] = await Promise.all([D.g('castles/' + oid), D.g('users/' + oid), D.g('visits/' + oid), D.g('likes/' + oid), D.g('users'), D.g('letters/' + oid)]);
+  window.VIS = vs || {}; window.LET = Object.values(lt || {});
   if (!cs || !ow) {
     if (own) return setup();
-    return view('<div class="glass pad">Bu qal\'a hali qurilmagan.</div>');
+    return view('<div class="glass pad">Bu archa hali qurilmagan.</div>');
   }
   const sorted = Object.entries(all || {}).sort((a, b) => (b[1].power || 0) - (a[1].power || 0));
   const rank = sorted.findIndex(x => x[0] === oid) + 1;
@@ -143,15 +226,15 @@ async function openCastle(oid) {
   if (mine && mine.score >= 85) {
     const back = await D.g(`visits/${me.id}/${oid}`);
     if (back && back.score >= 85) {
-      bridge = `<div class="glass bridge">${av(me, 44)}<div class="beam"></div>${av(ow, 44)}<p><b>🌉 Juftlik Ko'prigi ochildi!</b><br><span class="mut">Ikkalangiz bir-biringizni 85%+ taniysiz</span></p><button class="btn gold" onclick="chest('${esc(oid)}')">💎 Bizning Qal'amiz sandig'i</button></div>`;
+      bridge = `<div class="glass bridge">${av(me, 44)}<div class="beam"></div>${av(ow, 44)}<p><b>🌉 Juftlik Ko'prigi ochildi!</b><br><span class="mut">Ikkalangiz bir-biringizni 85%+ taniysiz</span></p><button class="btn gold" onclick="chest('${esc(oid)}')">💎 Bizning Archamiz sandig'i</button></div>`;
     }
   }
   const btns = own
-    ? `<button class="btn gold" onclick="go('share')">✨ Qal'amni ulashish</button><button class="btn" onclick="setup()">✏️ Javoblarimni o'zgartirish</button>`
+    ? `<button class="btn gold" onclick="go('share')">✨ Archamni ulashish</button><button class="btn" onclick="setup()">✏️ Javoblarimni o'zgartirish</button>`
     : `<button class="btn gold" onclick="startTest('${esc(oid)}')">🎯 ${mine ? 'Testni qayta yechish' : 'Testni yechish'}</button><div class="grid2"><button class="btn" onclick="light('${esc(oid)}')">✨ Nur (${likes})</button><button class="btn" onclick="writeLetter('${esc(oid)}')">💌 Maktub</button></div>${mine ? `<p class="mut" style="text-align:center">Sizning natijangiz: ${mine.score}% · ${FL[floorOf(mine.score)].r}</p>` : ''}`;
   view(`<div class="glass owner">${av(ow, 56)}<div><b>${esc(ow.name)}</b><br><span class="badge t-${t.k}">${t.i} ${rank ? rank + '-o\'rin · ' : ''}${t.n}</span></div></div>
   ${bridge}
-  <div class="glass castle-scroll"><div class="zoom"><button onclick="setZoom(.5)">+</button><button onclick="setZoom(-.5)">−</button></div>${castleSVG(vs)}</div>
+  <div class="glass castle-scroll"><div class="zoom"><button onclick="setZoom(.5)">+</button><button onclick="setZoom(-.5)">−</button></div>${treeSVG(vs)}</div>${legendHTML()}
   <p class="mut" style="text-align:center">Quvvat: ${ow.power || 0} · Mehmonlar: ${Object.keys(vs || {}).length}</p>${btns}`);
 }
 
@@ -168,7 +251,7 @@ function setupCustom() {
   view(`<div class="glass pad"><h2>O'z savolingiz (ixtiyoriy)</h2><p class="mut">Xohlasangiz, 11-savol qo'shing. Bo'sh qoldirsangiz o'tkazib yuboriladi.</p>
   <input id="cq" placeholder="Savol matni"><input id="co0" placeholder="1-javob"><input id="co1" placeholder="2-javob"><input id="co2" placeholder="3-javob">
   <select id="ca"><option value="0">To'g'ri javob: 1</option><option value="1">To'g'ri javob: 2</option><option value="2">To'g'ri javob: 3</option></select>
-  <button class="btn gold" onclick="saveCastle()">🏰 Qal'amni qurish</button></div>`);
+  <button class="btn gold" onclick="saveCastle()">🎄 Archamni qurish</button></div>`);
 }
 async function saveCastle() {
   const cq = $('#cq').value.trim();
@@ -178,9 +261,9 @@ async function saveCastle() {
     const a = Math.min(parseInt($('#ca').value, 10), o.length - 1);
     cs.custom = { q: cq, o, a };
   }
-  view('<div class="load">Qal\'a qurilmoqda…</div>');
+  view('<div class="load">Archa qurilmoqda…</div>');
   await D.p('castles/' + me.id, cs);
-  toast("Qal'angiz tayyor! 🏰");
+  toast("Archangiz tayyor! 🎄");
   openCastle(me.id);
 }
 
@@ -188,7 +271,7 @@ async function saveCastle() {
 let T = null;
 async function startTest(oid) {
   const cs = await D.g('castles/' + oid);
-  if (!cs) return toast("Qal'a topilmadi");
+  if (!cs) return toast("Archa topilmadi");
   T = { oid, qs: getQs(cs), i: 0, ok: 0 };
   renderTest();
 }
@@ -209,7 +292,7 @@ async function answer(k) {
   await updatePower(oid);
   notify({ ownerId: oid, type: 'test', score });
   const f = floorOf(best);
-  view(`<div class="glass pad" style="text-align:center"><div class="mut">Natijangiz</div><div class="big">${score}%</div><h2>🏰 ${f}-qavat · ${FL[f].n}</h2><p>Siz bu qal'ada <b>«${FL[f].r}»</b> bo'ldingiz!</p><button class="btn gold" onclick="writeLetter('${esc(oid)}')">💌 Qalb Maktubi qoldirish</button><button class="btn" onclick="openCastle('${esc(oid)}')">Qal'aga qaytish</button></div>`);
+  view(`<div class="glass pad" style="text-align:center"><div class="mut">Natijangiz</div><div class="big">${score}%</div><h2>🎄 ${f}-qavat · ${FL[f].n}</h2><p>Siz bu archada <b>«${FL[f].r}»</b> bo'ldingiz!</p><button class="btn gold" onclick="writeLetter('${esc(oid)}')">💌 Qalb Maktubi qoldirish</button><button class="btn" onclick="openCastle('${esc(oid)}')">Archaga qaytish</button></div>`);
 }
 async function light(oid) {
   await D.p(`likes/${oid}/${me.id}`, true);
@@ -234,15 +317,15 @@ async function lettersView() {
   view('<div class="load">Maktublar…</div>');
   const L = await D.g('letters/' + me.id);
   const list = Object.entries(L || {}).sort((a, b) => b[1].time - a[1].time);
-  if (!list.length) return view('<div class="glass pad"><h2>💌 Maktublar</h2><p class="mut">Hozircha maktub yo\'q. Qal\'angizni ulashing — do\'stlaringiz yozadi!</p><button class="btn gold" onclick="go(\'share\')">Ulashish</button></div>');
+  if (!list.length) return view('<div class="glass pad"><h2>💌 Maktublar</h2><p class="mut">Hozircha maktub yo\'q. Archangizni ulashing — do\'stlaringiz yozadi!</p><button class="btn gold" onclick="go(\'share\')">Ulashish</button></div>');
   view('<h2 style="margin:6px 4px">💌 Maktublar</h2>' + list.map(([k, l]) => {
     const n = Object.keys(l.opened || {}).length;
     const hidden = l.anon && n < 2;
-    return `<div class="glass letter"><div style="display:flex;gap:10px;align-items:center">${hidden ? '<span class="av" style="width:36px;height:36px">?</span>' : av(l, 36)}<b>${hidden ? 'Anonim muallif 🔒' : esc(l.name) + (l.anon ? ' (anonim edi)' : '')}</b></div><p>${esc(l.text)}</p>${hidden ? `<div class="mut">Muallifni ochish: ${n}/2 do'st qal'angizga kirdi</div><button class="btn" onclick="unlockShare('${esc(k)}')">🔓 2 do'stga ulashish</button>` : ''}</div>`;
+    return `<div class="glass letter"><div style="display:flex;gap:10px;align-items:center">${hidden ? '<span class="av" style="width:36px;height:36px">?</span>' : av(l, 36)}<b>${hidden ? 'Anonim muallif 🔒' : esc(l.name) + (l.anon ? ' (anonim edi)' : '')}</b></div><p>${esc(l.text)}</p>${hidden ? `<div class="mut">Muallifni ochish: ${n}/2 do'st archangizga kirdi</div><button class="btn" onclick="unlockShare('${esc(k)}')">🔓 2 do'stga ulashish</button>` : ''}</div>`;
   }).join(''));
 }
 function unlockShare(k) {
-  shareLink(link(`u_${me.id}_${k}`), "Qal'amga kir — meni qanchalik taniysan? 🏰");
+  shareLink(link(`u_${me.id}_${k}`), "Archamga kir — meni qanchalik taniysan? 🎄");
 }
 
 /* ---------- chest ---------- */
@@ -250,7 +333,7 @@ async function chest(oid) {
   const pair = [me.id, oid].sort().join('_');
   const C = await D.g('chests/' + pair);
   const list = Object.values(C || {}).sort((a, b) => b.time - a.time);
-  modal(`<h2>💎 Bizning Qal'amiz</h2><p class="mut">Faqat ikkalangiz ko'radigan xotiralar sandig'i.</p>${list.map(c => `<div class="glass letter"><b>${esc(c.name)}</b><p>${esc(c.text)}</p></div>`).join('') || '<p class="mut">Sandiq hali bo\'sh.</p>'}<textarea id="ct" rows="3" maxlength="400" placeholder="Yangi xotira…"></textarea><button class="btn gold" onclick="addMemory('${esc(oid)}')">Sandiqqa solish</button>`);
+  modal(`<h2>💎 Bizning Archamiz</h2><p class="mut">Faqat ikkalangiz ko'radigan xotiralar sandig'i.</p>${list.map(c => `<div class="glass letter"><b>${esc(c.name)}</b><p>${esc(c.text)}</p></div>`).join('') || '<p class="mut">Sandiq hali bo\'sh.</p>'}<textarea id="ct" rows="3" maxlength="400" placeholder="Yangi xotira…"></textarea><button class="btn gold" onclick="addMemory('${esc(oid)}')">Sandiqqa solish</button>`);
 }
 async function addMemory(oid) {
   const text = $('#ct').value.trim();
@@ -277,16 +360,16 @@ async function rankView() {
 
 /* ---------- share ---------- */
 function shareView() {
-  view(`<div class="glass pad"><h2>✨ Qal'amni ulashish</h2><p class="mut">Do'stlaringiz kirsin — qal'angiz balandlashadi!</p>
+  view(`<div class="glass pad"><h2>✨ Archamni ulashish</h2><p class="mut">Do'stlaringiz kirsin — archangiz balandlashadi!</p>
   <button class="btn gold" onclick="tgStory()">📲 Telegram Story</button>
   <button class="btn" onclick="igStory()">📸 Instagram Story</button>
-  <button class="btn" onclick="shareLink(link('ref_${esc(me.id)}'),'Qal\\'amga kir — meni qanchalik taniysan? 🏰')">🔗 Havolani yuborish</button>
+  <button class="btn" onclick="shareLink(link('ref_${esc(me.id)}'),'Archamga kir — meni qanchalik taniysan? 🎄')">🔗 Havolani yuborish</button>
   <p class="mut" style="word-break:break-all">${esc(cfg.bot ? link('ref_' + me.id) : '')}</p></div>`);
 }
 function tgStory() {
   const url = `${location.origin}/story/${me.id}.png`;
   if (tg && typeof tg.shareToStory === 'function') {
-    tg.shareToStory(url, { text: "Mening Qal'am 🏰 Meni qanchalik taniysan?", widget_link: { url: link('ref_' + me.id), name: "Qal'amga kirish" } });
+    tg.shareToStory(url, { text: "Mening Archam 🎄 Meni qanchalik taniysan?", widget_link: { url: link('ref_' + me.id), name: "Archamga kirish" } });
   } else toast('Telegram yangilanishi kerak');
 }
 async function makeCard() {
@@ -299,23 +382,32 @@ async function makeCard() {
   for (let i = 0; i < 160; i++) { x.globalAlpha = Math.random() * .8 + .2; x.beginPath(); x.arc(Math.random() * 1080, Math.random() * 1300, Math.random() * 2.5 + .6, 0, 7); x.fill(); }
   x.globalAlpha = 1;
   x.fillStyle = '#fff6d6'; x.shadowColor = '#ffe9a0'; x.shadowBlur = 60; x.beginPath(); x.arc(900, 200, 70, 0, 7); x.fill(); x.shadowBlur = 0;
-  [[1300, 800], [1100, 640], [900, 480], [700, 320]].forEach(([y, w]) => {
-    const px = 540 - w / 2;
-    const gr = x.createLinearGradient(0, y, 0, y + 200); gr.addColorStop(0, '#2d3485'); gr.addColorStop(1, '#171c52');
-    x.fillStyle = gr; x.strokeStyle = '#ffd36b'; x.lineWidth = 5;
-    x.beginPath(); x.roundRect(px, y, w, 200, 14); x.fill(); x.stroke();
-    x.fillStyle = '#ffd36b'; x.shadowColor = '#ffd36b'; x.shadowBlur = 25;
-    for (let k = 1; k <= 3; k++) { x.beginPath(); x.roundRect(px + (w * k) / 4 - 22, y + 50, 44, 70, 22); x.fill(); }
+  const TR = [[560, 880, 230], [760, 1100, 330], [960, 1320, 430], [1160, 1540, 520]];
+  const cl = ['#ff4d6d', '#ffd36b', '#4dd2ff', '#b57bff', '#5dffa0'];
+  for (let i = TR.length - 1; i >= 0; i--) {
+    const [a, b, w] = TR[i];
+    const gr = x.createLinearGradient(0, a, 0, b); gr.addColorStop(0, '#38b86b'); gr.addColorStop(1, '#0f5a35');
+    x.fillStyle = gr; x.strokeStyle = '#0b3d24'; x.lineWidth = 6; x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 30;
+    x.beginPath(); x.moveTo(540, a); x.lineTo(540 + w, b);
+    for (let k = 1; k <= 4; k++) x.quadraticCurveTo(540 + w - (w / 2) * (k - .5), b + 60, 540 + w - (w / 2) * k, b);
+    x.closePath(); x.fill(); x.stroke(); x.shadowBlur = 0;
+    for (let j = 0; j < 9; j++) {
+      const u = j / 8, bx = 540 - w * .5 + u * w, by = b - 90 + Math.sin(u * Math.PI) * 50;
+      x.fillStyle = cl[(i + j) % 5]; x.shadowColor = x.fillStyle; x.shadowBlur = 18;
+      x.beginPath(); x.arc(bx, by, 11, 0, 7); x.fill();
+    }
     x.shadowBlur = 0;
-  });
-  x.fillStyle = '#ffd36b'; x.beginPath();
-  [[440, 700], [460, 610], [500, 660], [540, 580], [580, 660], [620, 610], [640, 700]].forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p));
-  x.fill();
+  }
+  x.fillStyle = '#ffd36b'; x.shadowColor = '#ffd36b'; x.shadowBlur = 60; x.beginPath();
+  for (let i = 0; i < 10; i++) { const an = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 36 : 80; x[i ? 'lineTo' : 'moveTo'](540 + rr * Math.cos(an), 540 + rr * Math.sin(an)); }
+  x.closePath(); x.fill(); x.shadowBlur = 0;
+  x.fillStyle = '#b3122a'; x.strokeStyle = '#ffd36b'; x.lineWidth = 5;
+  x.beginPath(); x.roundRect(400, 1585, 280, 80, 20); x.fill(); x.stroke();
   x.textAlign = 'center';
-  x.fillStyle = '#ffd36b'; x.font = '700 96px sans-serif'; x.fillText("Mening Qal'am", 540, 330);
+  x.fillStyle = '#ffd36b'; x.font = '700 96px sans-serif'; x.fillText("Mening Archam", 540, 330);
   x.fillStyle = '#fff'; x.font = '60px sans-serif'; x.fillText(me.name.slice(0, 24), 540, 430);
-  x.font = '46px sans-serif'; x.fillText('Meni qanchalik taniysan?', 540, 1650);
-  x.fillStyle = '#ffd36b'; x.font = '40px sans-serif'; x.fillText("t.me/" + (cfg.bot || ''), 540, 1730);
+  x.font = '46px sans-serif'; x.fillText('Meni qanchalik taniysan?', 540, 1760);
+  x.fillStyle = '#ffd36b'; x.font = '40px sans-serif'; x.fillText("t.me/" + (cfg.bot || ''), 540, 1830);
   return new Promise(r => c.toBlob(r, 'image/png'));
 }
 async function igStory() {
@@ -323,7 +415,7 @@ async function igStory() {
     const blob = await makeCard();
     const f = new File([blob], 'qalb-qalasi.png', { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [f] })) {
-      await navigator.share({ files: [f], text: "Mening Qal'am 🏰 " + link('ref_' + me.id) });
+      await navigator.share({ files: [f], text: "Mening Archam 🎄 " + link('ref_' + me.id) });
     } else {
       const url = `${location.origin}/story/${me.id}.png`;
       if (tg) tg.openLink(url); else window.open(url);
