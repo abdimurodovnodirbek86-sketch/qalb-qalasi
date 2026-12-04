@@ -118,24 +118,32 @@ app.get('/story/:id.png', async (req, res) => {
     for (let i = 0; i < 130; i++) {
       stars += `<circle cx="${Math.random() * 1080 | 0}" cy="${Math.random() * 1300 | 0}" r="${(Math.random() * 2.4 + 0.6).toFixed(1)}" fill="#fff" opacity="${(Math.random() * 0.7 + 0.3).toFixed(2)}"/>`;
     }
-    const floors = [[1300, 800], [1100, 640], [900, 480], [700, 320]];
+    const TR = [[560, 880, 230], [760, 1100, 330], [960, 1320, 430], [1160, 1540, 520]];
+    const cl = ['#ff4d6d', '#ffd36b', '#4dd2ff', '#b57bff', '#5dffa0'];
     let castle = '';
-    floors.forEach(([y, w]) => {
-      const x = 540 - w / 2;
-      castle += `<rect x="${x}" y="${y}" width="${w}" height="200" rx="14" fill="#232a6b" stroke="#ffd36b" stroke-width="5"/>`;
-      for (let k = 1; k <= 3; k++) castle += `<rect x="${x + (w * k) / 4 - 22}" y="${y + 50}" width="44" height="70" rx="22" fill="#ffd36b" opacity="0.9"/>`;
-    });
-    castle += `<polygon points="440,700 460,610 500,660 540,580 580,660 620,610 640,700" fill="#ffd36b"/>`;
+    for (let i = 3; i >= 0; i--) {
+      const [a, b, w] = TR[i];
+      let d = `M540 ${a} L${540 + w} ${b}`;
+      for (let k = 1; k <= 4; k++) d += ` Q${540 + w - (w / 2) * (k - 0.5)} ${b + 60} ${540 + w - (w / 2) * k} ${b}`;
+      castle += `<path d="${d} Z" fill="#1b8a4c" stroke="#0b3d24" stroke-width="6"/>`;
+      for (let j = 0; j < 9; j++) {
+        const u = j / 8;
+        castle += `<circle cx="${(540 - w * 0.5 + u * w).toFixed(0)}" cy="${(b - 90 + Math.sin(u * Math.PI) * 50).toFixed(0)}" r="11" fill="${cl[(i + j) % 5]}"/>`;
+      }
+    }
+    let sp = '';
+    for (let i = 0; i < 10; i++) { const an = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 36 : 80; sp += `${(540 + rr * Math.cos(an)).toFixed(0)},${(540 + rr * Math.sin(an)).toFixed(0)} `; }
+    castle += `<polygon points="${sp}" fill="#ffd36b"/><rect x="400" y="1585" width="280" height="80" rx="20" fill="#b3122a" stroke="#ffd36b" stroke-width="5"/>`;
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920">
 <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05071a"/><stop offset=".6" stop-color="#151a4a"/><stop offset="1" stop-color="#2b1b5a"/></linearGradient></defs>
 <rect width="1080" height="1920" fill="url(#g)"/>${stars}
 <circle cx="900" cy="200" r="70" fill="#fff6d6" opacity="0.9"/>
 ${castle}
 <g font-family="DejaVu Sans, Arial, sans-serif" text-anchor="middle">
-<text x="540" y="330" font-size="96" font-weight="700" fill="#ffd36b">Mening Qal'am</text>
+<text x="540" y="330" font-size="96" font-weight="700" fill="#ffd36b">Mening Archam</text>
 <text x="540" y="430" font-size="60" fill="#ffffff">${name}</text>
-<text x="540" y="1650" font-size="46" fill="#ffffff">Meni qanchalik taniysan?</text>
-<text x="540" y="1730" font-size="40" fill="#ffd36b">Qal'amga kir va sinab ko'r</text>
+<text x="540" y="1760" font-size="46" fill="#ffffff">Meni qanchalik taniysan?</text>
+<text x="540" y="1840" font-size="40" fill="#ffd36b">Archamga kir va sinab ko'r</text>
 </g></svg>`;
     const png = await sharp(Buffer.from(svg)).png().toBuffer();
     res.set('Content-Type', 'image/png').set('Cache-Control', 'public, max-age=300').send(png);
