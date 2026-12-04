@@ -388,11 +388,15 @@ function shareView() {
   <button class="btn" onclick="shareLink(link('ref_${esc(me.id)}'),'Archamga kir — meni qanchalik taniysan? 🎄')">🔗 Havolani yuborish</button>
   <p class="mut" style="word-break:break-all">${esc(cfg.bot ? link('ref_' + me.id) : '')}</p></div>`);
 }
-function tgStory() {
+async function tgStory() {
+  if (!(tg && typeof tg.shareToStory === 'function')) return toast('Telegramni yangilang');
   const url = `${location.origin}/story/${me.id}.png`;
-  if (tg && typeof tg.shareToStory === 'function') {
-    tg.shareToStory(url, { text: "Mening Archam 🎄 Meni qanchalik taniysan?", widget_link: { url: link('ref_' + me.id), name: "Archamga kirish" } });
-  } else toast('Telegram yangilanishi kerak');
+  toast('Story tayyorlanmoqda…');
+  try { await fetch(url, { method: 'HEAD' }); } catch (e) {} // Render uxlab qolgan bo'lsa uyg'otadi
+  tg.shareToStory(url, {
+    text: "Mening Archam 🎄 Meni qanchalik taniysan?",
+    widget_link: { url: link('ref_' + me.id), name: "🎄 Archamga kirish" }
+  });
 }
 async function makeCard() {
   const c = document.createElement('canvas'); c.width = 1080; c.height = 1920;
@@ -428,20 +432,38 @@ async function makeCard() {
   x.textAlign = 'center';
   x.fillStyle = '#ffd36b'; x.font = '700 96px sans-serif'; x.fillText("Mening Archam", 540, 330);
   x.fillStyle = '#fff'; x.font = '60px sans-serif'; x.fillText(me.name.slice(0, 24), 540, 430);
-  x.font = '46px sans-serif'; x.fillText('Meni qanchalik taniysan?', 540, 1760);
-  x.fillStyle = '#ffd36b'; x.font = '40px sans-serif'; x.fillText("t.me/" + (cfg.bot || ''), 540, 1830);
+  x.fillStyle = '#fff'; x.font = '700 52px sans-serif'; x.fillText('Meni qanchalik taniysan?', 540, 1760);
+  x.fillStyle = '#ffd36b'; x.font = '600 42px sans-serif'; x.fillText("Archamga kir va sinab ko'r", 540, 1830);
+  x.fillStyle = 'rgba(255,255,255,.75)'; x.font = '34px sans-serif'; x.fillText('t.me/' + (cfg.bot || ''), 540, 1890);
   return new Promise(r => c.toBlob(r, 'image/png'));
 }
 async function igStory() {
+  const myLink = link('ref_' + me.id);
   try {
+    // a) havolani nusxalash
+    try { await navigator.clipboard.writeText(myLink); }
+    catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = myLink; document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); ta.remove();
+    }
+    // b) chiroyli xabar (6 soniya turadi)
+    const t = $('#toast');
+    t.textContent = "✅ Havola nusxalandi! Instagram Story ochilganda Stikerlar bo'limidan «HAVOLA / LINK» ni tanlab joylang";
+    t.style.width = '88vw'; t.style.borderRadius = '18px'; t.style.textAlign = 'center'; t.style.lineHeight = '1.35';
+    t.classList.add('on');
+    setTimeout(() => { t.classList.remove('on'); t.style.width = ''; t.style.borderRadius = ''; t.style.lineHeight = ''; }, 6000);
+    // c) rasmni ulashish / yuklash
     const blob = await makeCard();
-    const f = new File([blob], 'qalb-qalasi.png', { type: 'image/png' });
+    const f = new File([blob], 'qalb-archasi.png', { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [f] })) {
-      await navigator.share({ files: [f], text: "Mening Archam 🎄 " + link('ref_' + me.id) });
+      await navigator.share({ files: [f] });
+    } else if (tg && typeof tg.downloadFile === 'function') {
+      tg.downloadFile({ url: `${location.origin}/story/${me.id}.png`, file_name: 'qalb-archasi.png' });
     } else {
-      const url = `${location.origin}/story/${me.id}.png`;
-      if (tg) tg.openLink(url); else window.open(url);
-      toast("Rasmni saqlab, Instagram Story'ga qo'ying");
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'qalb-archasi.png';
+      document.body.appendChild(a); a.click(); a.remove();
     }
   } catch (e) { toast('Bekor qilindi'); }
 }
