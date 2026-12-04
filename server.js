@@ -6,7 +6,8 @@ const { Telegraf, Markup } = require('telegraf');
 
 const TOKEN = process.env.BOT_TOKEN;
 const APP_URL = (process.env.APP_URL || '').replace(/\/$/, '');
-const DB = (process.env.DATABASE_URL || '').replace(/\/$/, '');
+let DB = (process.env.DATABASE_URL || '').trim().replace(/\/+$/, '');
+if (DB && !/^https?:\/\//i.test(DB)) DB = 'https://' + DB;
 const PORT = process.env.PORT || 3000;
 if (!TOKEN) { console.error("BOT_TOKEN yo'q!"); process.exit(1); }
 
