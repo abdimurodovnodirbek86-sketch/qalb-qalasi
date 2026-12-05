@@ -30,6 +30,7 @@
   <div class="logo"><span class="logo-ico">🎄</span><span class="logo-txt">Qalb Archasi</span></div>
   <div class="top-r">
     <button id="streakPill" class="pill" aria-label="Qalb Chirog'i ketma-ketligi"><span class="flame">🔥</span><b id="streakN">0</b></button>
+    <button id="starPill" class="pill" aria-label="Yulduzlar do'koni"><span>⭐</span><b id="starN">0</b></button>
     <button id="btnTheme" class="pill icon" aria-label="Mavzuni almashtirish">🎨</button>
     <div id="who" class="chip"></div>
   </div>
@@ -170,6 +171,22 @@
     <div class="sheet2">
       <div id="homeInfo" class="info"></div>
 
+      <!-- Sharchani joylashtirish paneli -->
+      <div id="placePanel" class="place-panel" hidden>
+        <div class="info">Sharchani barmog'ingiz bilan surib, xohlagan shoxga qo'ying</div>
+        <div id="shapeRow" class="shape-row">
+          <button data-shape="classic"><i>⚪</i><span>Klassik</span></button>
+          <button data-shape="heart"><i>❤️</i><span>Yurakcha</span></button>
+          <button data-shape="star"><i>⭐</i><span>Yulduz</span></button>
+          <button data-shape="diamond"><i>💎</i><span>Olmos</span></button>
+        </div>
+        <div id="colorRow" class="color-row"></div>
+        <div class="grid2">
+          <button id="placeCancel" class="btn">Bekor qilish</button>
+          <button id="placeSave" class="btn gold">✅ Saqlash</button>
+        </div>
+      </div>
+
       <!-- Faqat o'z archamda -->
       <div id="ownActions">
         <div id="lanternCard" class="lantern">
@@ -186,6 +203,7 @@
           <button id="btnIG" class="btn ig">📸 Instagram Story</button>
           <button id="btnTG" class="btn">📲 Telegram Story</button>
         </div>
+        <button id="btnQBuilder" class="btn">➕ O'z savolim (<span id="qbCount">0</span>/5)</button>
         <button id="btnEdit" class="link-btn">✏️ Javoblarimni o'zgartirish</button>
         <button id="btnAdmin" class="btn gold js-admin" hidden>👑 Admin Panel</button>
       </div>
@@ -198,6 +216,12 @@
           <button id="btnLetter" class="btn">💌 Maktub</button>
         </div>
         <div id="mineResult" class="info" hidden></div>
+        <div class="fx-row">
+          <button class="fxb" data-fx="fireworks"><i>🎆</i><span>Mushakbozlik</span></button>
+          <button class="fxb" data-fx="snow"><i>❄️</i><span>Qor yog'dirish</span></button>
+          <button class="fxb" data-fx="hearts"><i>❤️</i><span>Yuraklar yomg'iri</span></button>
+        </div>
+        <button id="btnPlace" class="btn" hidden>🎨 Sharchamni bezash va joylash</button>
         <button id="btnBackMine" class="link-btn">← O'z archamga qaytish</button>
       </div>
 
@@ -261,6 +285,7 @@
       <h2 id="resFloor"></h2>
       <p id="resText"></p>
       <button id="btnResLetter" class="btn gold">💌 Qalb Maktubi qoldirish</button>
+      <button id="btnResPlace" class="btn">🎨 Sharchamni bezash va joylash</button>
       <button id="btnResBack" class="btn">Archaga qaytish</button>
     </div>
   </section>
@@ -441,6 +466,37 @@
     <textarea id="bcText" rows="6" maxlength="3500" placeholder="Xabar matni…"></textarea>
     <button id="bcSend" class="btn gold">📣 Hammaga yuborish</button>
     <button class="btn ghost" data-close>Bekor qilish</button>
+  </div>
+</div>
+
+<!-- Yulduzlar do'koni -->
+<div id="m-shop" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <h2>⭐ Yulduzlar do'koni</h2>
+    <div id="shopBody"></div>
+    <button class="btn ghost" data-close>Yopish</button>
+  </div>
+</div>
+
+<!-- Savollar konstruktori -->
+<div id="m-qbuilder" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <h2>➕ O'z savolim</h2>
+    <p class="mut">Tayyor 10 ta savoldan tashqari 5 tagacha o'z savolingizni qo'shing. Har birida 4 ta variant bo'ladi.</p>
+    <div id="qbList"></div>
+    <input id="qbQ" type="text" maxlength="120" placeholder="Savol matni">
+    <input id="qbO0" type="text" maxlength="60" placeholder="1-variant">
+    <input id="qbO1" type="text" maxlength="60" placeholder="2-variant">
+    <input id="qbO2" type="text" maxlength="60" placeholder="3-variant">
+    <input id="qbO3" type="text" maxlength="60" placeholder="4-variant">
+    <select id="qbA" aria-label="To'g'ri javob">
+      <option value="0">To'g'ri javob: 1-variant</option>
+      <option value="1">To'g'ri javob: 2-variant</option>
+      <option value="2">To'g'ri javob: 3-variant</option>
+      <option value="3">To'g'ri javob: 4-variant</option>
+    </select>
+    <button id="qbAdd" class="btn gold">➕ Qo'shish</button>
+    <button class="btn ghost" data-close>Yopish</button>
   </div>
 </div>
 
