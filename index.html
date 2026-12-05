@@ -3,25 +3,424 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b1030">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Qalb Archasi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="stylesheet" href="/style.css">
 </head>
-<body>
-<div class="sky"><div class="stars s1"></div><div class="stars s2"></div><div class="moon"></div></div>
+<body data-theme="night">
+<noscript>Ilova ishlashi uchun JavaScript yoqilgan bo'lishi kerak.</noscript>
+
+<!-- ============ FON QATLAMLARI ============ -->
+<div class="bg" aria-hidden="true">
+  <div class="bg-sky"></div>
+  <div class="bg-stars s1"></div>
+  <div class="bg-stars s2"></div>
+  <div class="bg-aurora"></div>
+  <div class="bg-moon"></div>
+  <div id="fx" class="fx"></div>
+</div>
+
+<!-- ============ YUQORI PANEL ============ -->
 <header class="top">
-  <div class="logo">🎄 Qalb Archasi</div>
-  <div id="who" class="chip"></div>
+  <div class="logo"><span class="logo-ico">🎄</span><span class="logo-txt">Qalb Archasi</span></div>
+  <div class="top-r">
+    <button id="streakPill" class="pill" aria-label="Qalb Chirog'i ketma-ketligi"><span class="flame">🔥</span><b id="streakN">0</b></button>
+    <button id="btnTheme" class="pill icon" aria-label="Mavzuni almashtirish">🎨</button>
+    <div id="who" class="chip"></div>
+  </div>
 </header>
-<main id="view"><div class="load">Yuklanmoqda…</div></main>
-<nav class="nav">
-  <button data-t="home" class="on">🎄<span>Archam</span></button>
-  <button data-t="rank">👑<span>Reyting</span></button>
-  <button data-t="letters">💌<span>Maktublar</span></button>
-  <button data-t="share">✨<span>Ulashish</span></button>
+
+<!-- ============ ASOSIY EKRANLAR ============ -->
+<main id="view">
+
+  <!-- Yuklanmoqda -->
+  <section id="screen-loading" class="screen active">
+    <div class="load"><div class="spinner"></div><p>Archa yuklanmoqda…</p></div>
+  </section>
+
+  <!-- Xato -->
+  <section id="screen-error" class="screen">
+    <div class="card glass">
+      <h2>⚠️ Ulanish xatosi</h2>
+      <p id="errText" class="mut"></p>
+      <p class="mut">Firebase → Realtime Database → Rules da <code>.read</code> va <code>.write</code> ruxsat berilgan bo'lishi kerak.</p>
+      <button id="btnRetry" class="btn gold">Qayta urinish</button>
+    </div>
+  </section>
+
+  <!-- ===== ARCHA (bosh ekran / mehmon ekrani) ===== -->
+  <section id="screen-home" class="screen">
+    <div class="stage">
+      <div id="banner" class="banner">Archa</div>
+
+      <button id="btnLegend" class="tool tool-l" aria-label="Darajalar">ℹ️</button>
+      <div class="tools">
+        <button id="zoomIn" class="tool" aria-label="Kattalashtirish">+</button>
+        <button id="zoomOut" class="tool" aria-label="Kichraytirish">−</button>
+      </div>
+
+      <div id="treeWrap" class="tree-wrap">
+        <svg id="treeSvg" viewBox="0 0 400 724" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Qalb Archasi">
+          <defs>
+            <!-- Tungi Sehr: yashil archa -->
+            <linearGradient id="gNight" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#34b868"/><stop offset="1" stop-color="#16743f"/>
+            </linearGradient>
+            <linearGradient id="gNightHi" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#a6ffc8" stop-opacity=".28"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".34"/>
+            </linearGradient>
+            <!-- Sakura Bahori: gullagan pushti daraxt -->
+            <linearGradient id="gSakura" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ffc2da"/><stop offset=".55" stop-color="#ff8fba"/><stop offset="1" stop-color="#e0568f"/>
+            </linearGradient>
+            <linearGradient id="gSakuraHi" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#fff" stop-opacity=".4"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#8a1c55" stop-opacity=".28"/>
+            </linearGradient>
+            <!-- Kosmik Neon: kristall archa -->
+            <linearGradient id="gNeon" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#18e6ff"/><stop offset=".5" stop-color="#6a5bff"/><stop offset="1" stop-color="#ff3fb4"/>
+            </linearGradient>
+            <linearGradient id="gNeonHi" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#12002e" stop-opacity=".5"/>
+            </linearGradient>
+            <!-- Umumiy -->
+            <linearGradient id="gGold" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#fff3b0"/><stop offset=".5" stop-color="#ffd36b"/><stop offset="1" stop-color="#d89a1a"/>
+            </linearGradient>
+            <linearGradient id="gPot" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#8a0e1b"/><stop offset=".5" stop-color="#e0243a"/><stop offset="1" stop-color="#7a0a14"/>
+            </linearGradient>
+            <linearGradient id="gPotNeon" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#2a0a5e"/><stop offset=".5" stop-color="#7a2cff"/><stop offset="1" stop-color="#1a0642"/>
+            </linearGradient>
+            <linearGradient id="gPotSakura" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#b44a76"/><stop offset=".5" stop-color="#f08ab0"/><stop offset="1" stop-color="#a03a66"/>
+            </linearGradient>
+            <radialGradient id="glowGold"><stop offset="0" stop-color="#ffe9a0" stop-opacity=".9"/><stop offset="1" stop-color="#ffd36b" stop-opacity="0"/></radialGradient>
+            <radialGradient id="glowPink"><stop offset="0" stop-color="#ffd0e4" stop-opacity=".9"/><stop offset="1" stop-color="#ff8fba" stop-opacity="0"/></radialGradient>
+            <radialGradient id="glowNeon"><stop offset="0" stop-color="#a8f4ff" stop-opacity=".95"/><stop offset="1" stop-color="#6a5bff" stop-opacity="0"/></radialGradient>
+            <!-- Sharchalar -->
+            <radialGradient id="bGold" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#fff3b0"/><stop offset="1" stop-color="#d89a1a"/></radialGradient>
+            <radialGradient id="bRuby" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#ff8fa0"/><stop offset="1" stop-color="#b3122a"/></radialGradient>
+            <radialGradient id="bEmer" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#8dffc4"/><stop offset="1" stop-color="#0a8f55"/></radialGradient>
+            <radialGradient id="bBlue" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#a5e4ff"/><stop offset="1" stop-color="#1a6fc4"/></radialGradient>
+            <radialGradient id="bViolet" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#d6b8ff"/><stop offset="1" stop-color="#6a2fc4"/></radialGradient>
+            <radialGradient id="bBronze" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#ffcf9a"/><stop offset="1" stop-color="#a8581a"/></radialGradient>
+            <!-- Filtrlar -->
+            <filter id="fShadow" x="-20%" y="-20%" width="140%" height="150%">
+              <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#000" flood-opacity=".5"/>
+            </filter>
+            <filter id="fNeon" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="3.2" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <filter id="fSoft" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="6"/>
+            </filter>
+          </defs>
+
+          <!-- Archa orqasidagi nur (Qalb Chirog'i yoqilganda kuchayadi) -->
+          <ellipse id="auraGlow" class="aura" cx="200" cy="380" rx="190" ry="300" fill="url(#glowGold)"/>
+
+          <ellipse id="ground" class="ground" cx="200" cy="716" rx="150" ry="8"/>
+          <rect id="trunk" class="trunk" x="188" y="640" width="24" height="20"/>
+
+          <!-- JS: archa qavatlari, chiroqlar, gullar -->
+          <g id="layers"></g>
+          <g id="bulbs"></g>
+          <g id="blossoms"></g>
+
+          <!-- Yulduz va toj -->
+          <g id="starG" class="starG">
+            <g id="rays" class="rays">
+              <line x1="228" y1="56" x2="244" y2="56"/><line x1="219.8" y1="75.8" x2="231.1" y2="87.1"/>
+              <line x1="200" y1="84" x2="200" y2="100"/><line x1="180.2" y1="75.8" x2="168.9" y2="87.1"/>
+              <line x1="172" y1="56" x2="156" y2="56"/><line x1="180.2" y1="36.2" x2="168.9" y2="24.9"/>
+              <line x1="200" y1="28" x2="200" y2="12"/><line x1="219.8" y1="36.2" x2="231.1" y2="24.9"/>
+            </g>
+            <circle class="star-glow" cx="200" cy="56" r="38"/>
+            <polygon class="star" points="200,34 205.3,48.7 220.9,49.2 208.6,58.8 212.9,73.8 200,65 187.1,73.8 191.4,58.8 179.1,49.2 194.7,48.7" fill="url(#gGold)" stroke="#fff3b0" stroke-width="1.5" stroke-linejoin="round"/>
+          </g>
+          <path class="crown" d="M184 108 L188 92 L196 100 L200 88 L204 100 L212 92 L216 108 Z" fill="url(#gGold)" stroke="#a66b00" stroke-width="1"/>
+
+          <!-- Tuvak -->
+          <g id="pot" class="pot">
+            <rect class="pot-rim" x="136" y="654" width="128" height="16" rx="6"/>
+            <path class="pot-body" d="M144 670 L256 670 L246 714 L154 714 Z"/>
+            <polygon class="pot-gem g1" points="164,674 173,686 164,698 155,686"/>
+            <polygon class="pot-gem g2" points="182,674 191,686 182,698 173,686"/>
+            <polygon class="pot-gem g1" points="200,674 209,686 200,698 191,686"/>
+            <polygon class="pot-gem g2" points="218,674 227,686 218,698 209,686"/>
+            <polygon class="pot-gem g1" points="236,674 245,686 236,698 227,686"/>
+          </g>
+
+          <!-- JS: uchqunlar va akkaunt-sharchalar -->
+          <g id="sparkles"></g>
+          <g id="ornaments"></g>
+        </svg>
+      </div>
+    </div>
+
+    <div class="sheet2">
+      <div id="homeInfo" class="info"></div>
+
+      <!-- Faqat o'z archamda -->
+      <div id="ownActions">
+        <div id="lanternCard" class="lantern">
+          <div class="lantern-ico" id="lanternIco">🔥</div>
+          <div class="lantern-txt">
+            <b id="lanternTitle">Qalb Chirog'i</b>
+            <span id="lanternSub" class="mut">Har kuni yoqing: archa porlaydi, +50 ball.</span>
+            <div id="weekDots" class="week"></div>
+          </div>
+        </div>
+        <button id="btnLantern" class="btn flame-btn">🔥 Qalb Chirog'ini Yoqish</button>
+        <button id="btnShareFriends" class="btn gold">Do'stlar va guruhlarga</button>
+        <div class="grid2">
+          <button id="btnIG" class="btn ig">📸 Instagram Story</button>
+          <button id="btnTG" class="btn">📲 Telegram Story</button>
+        </div>
+        <button id="btnEdit" class="link-btn">✏️ Javoblarimni o'zgartirish</button>
+      </div>
+
+      <!-- Faqat boshqaning archasida -->
+      <div id="visitActions" hidden>
+        <button id="btnTest" class="btn gold">🎯 Testni yechish</button>
+        <div class="grid2">
+          <button id="btnLight" class="btn">✨ Nur (<span id="lightN">0</span>)</button>
+          <button id="btnLetter" class="btn">💌 Maktub</button>
+        </div>
+        <div id="mineResult" class="info" hidden></div>
+        <button id="btnBackMine" class="link-btn">← O'z archamga qaytish</button>
+      </div>
+
+      <!-- Juftlik Ko'prigi -->
+      <div id="bridgeCard" class="bridge" hidden>
+        <div class="bridge-row">
+          <span id="bridgeMe" class="av"></span>
+          <div class="beam"></div>
+          <span id="bridgeThem" class="av"></span>
+        </div>
+        <p><b>🌉 Juftlik Ko'prigi ochildi!</b><br><span class="mut">Ikkalangiz bir-biringizni 85%+ taniysiz</span></p>
+        <button id="btnChest" class="btn gold">💎 Bizning Archamiz sandig'i</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== SAVOLLARNI BELGILASH (o'z haqimda) ===== -->
+  <section id="screen-setup" class="screen">
+    <div id="setupMain" class="card glass">
+      <div id="setupStep" class="mut"></div>
+      <div class="bar"><i id="setupBar"></i></div>
+      <h2 id="setupQ"></h2>
+      <p class="mut">Siz haqingizda to'g'ri javobni tanlang. Do'stlaringiz uni topishga urinadi.</p>
+      <div id="setupOpts" class="opts"></div>
+      <button id="setupBack" class="btn ghost">← Orqaga</button>
+    </div>
+    <div id="setupCustom" class="card glass" hidden>
+      <h2>O'z savolingiz (ixtiyoriy)</h2>
+      <p class="mut">Xohlasangiz, 11-savol qo'shing. Bo'sh qoldirsangiz o'tkazib yuboriladi.</p>
+      <input id="cq" type="text" maxlength="120" placeholder="Savol matni">
+      <input id="co0" type="text" maxlength="60" placeholder="1-javob">
+      <input id="co1" type="text" maxlength="60" placeholder="2-javob">
+      <input id="co2" type="text" maxlength="60" placeholder="3-javob">
+      <select id="ca" aria-label="To'g'ri javob">
+        <option value="0">To'g'ri javob: 1</option>
+        <option value="1">To'g'ri javob: 2</option>
+        <option value="2">To'g'ri javob: 3</option>
+      </select>
+      <button id="btnSaveTree" class="btn gold">🎄 Archamni bezash</button>
+      <button id="customBack" class="btn ghost">← Orqaga</button>
+    </div>
+  </section>
+
+  <!-- ===== TEST (do'stning archasi uchun) ===== -->
+  <section id="screen-test" class="screen">
+    <div class="card glass">
+      <div id="testStep" class="mut"></div>
+      <div class="bar"><i id="testBar"></i></div>
+      <h2 id="testQ"></h2>
+      <p class="mut">Archa egasi nima deb javob bergan deb o'ylaysiz?</p>
+      <div id="testOpts" class="opts"></div>
+      <button id="testCancel" class="btn ghost">Bekor qilish</button>
+    </div>
+  </section>
+
+  <!-- ===== NATIJA ===== -->
+  <section id="screen-result" class="screen">
+    <div class="card glass center">
+      <div class="mut">Natijangiz</div>
+      <div id="resScore" class="big">0%</div>
+      <h2 id="resFloor"></h2>
+      <p id="resText"></p>
+      <button id="btnResLetter" class="btn gold">💌 Qalb Maktubi qoldirish</button>
+      <button id="btnResBack" class="btn">Archaga qaytish</button>
+    </div>
+  </section>
+
+  <!-- ===== OLAM REYTINGI ===== -->
+  <section id="screen-rank" class="screen">
+    <h2 class="sec-title">👑 Olam Reytingi</h2>
+    <div id="myRank" class="glass my-rank"></div>
+    <div id="rankList"></div>
+  </section>
+
+  <!-- ===== MAKTUBLAR ===== -->
+  <section id="screen-letters" class="screen">
+    <h2 class="sec-title">💌 Qalb Maktublari</h2>
+    <div id="letterList"></div>
+  </section>
+
+  <!-- ===== QALB PASPORTI ===== -->
+  <section id="screen-passport" class="screen">
+    <h2 class="sec-title">🪪 Qalb Pasporti</h2>
+    <div id="passportCard" class="passport">
+      <div class="pp-shine"></div>
+      <div class="pp-head">
+        <span id="ppAvatar" class="av"></span>
+        <div class="pp-id">
+          <b id="ppName">—</b>
+          <span id="ppTier" class="badge">—</span>
+        </div>
+        <div class="pp-seal">🎄</div>
+      </div>
+
+      <div class="meter">
+        <div class="meter-top"><span>💎 Sadoqat</span><b id="ppLoyalty">0%</b></div>
+        <div class="bar"><i id="ppLoyaltyBar"></i></div>
+      </div>
+      <div class="meter">
+        <div class="meter-top"><span>🌙 Sirli olam</span><b id="ppMystery">0%</b></div>
+        <div class="bar"><i id="ppMysteryBar"></i></div>
+      </div>
+      <div class="meter">
+        <div class="meter-top"><span>💗 Mehr</span><b id="ppKind">0%</b></div>
+        <div class="bar"><i id="ppKindBar"></i></div>
+      </div>
+
+      <div class="pp-stats">
+        <div><b id="ppStreak">0</b><span>🔥 Kun</span></div>
+        <div><b id="ppPower">0</b><span>⚡ Quvvat</span></div>
+        <div><b id="ppRank">—</b><span>👑 O'rin</span></div>
+        <div><b id="ppFriends">0</b><span>👥 Do'st</span></div>
+      </div>
+      <div class="pp-foot mut">Qalb Archasi · <span id="ppTheme">Tungi Sehr</span></div>
+    </div>
+
+    <button id="btnPpTG" class="btn gold">📲 Telegram Story'ga qo'yish</button>
+    <button id="btnPpIG" class="btn ig">📸 Instagram Story'ga qo'yish</button>
+    <button id="btnPpShare" class="btn">🔗 Havolani yuborish</button>
+  </section>
+
+</main>
+
+<!-- ============ PASTKI NAVIGATSIYA ============ -->
+<nav class="nav" id="nav">
+  <button data-go="home" class="on"><span class="ni">🎄</span><span>Archam</span></button>
+  <button data-go="rank"><span class="ni">👑</span><span>Reyting</span></button>
+  <button data-go="letters"><span class="ni">💌</span><span>Maktublar</span></button>
+  <button data-go="passport"><span class="ni">🪪</span><span>Pasport</span></button>
 </nav>
-<div id="modal" class="modal hidden"><div class="sheet glass" id="sheet"></div></div>
-<div id="toast" class="toast"></div>
+
+<!-- ============ MODAL OYNALAR ============ -->
+
+<!-- Mavzu tanlash -->
+<div id="m-theme" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <h2>🎨 Mavzuni tanlang</h2>
+    <div class="theme-grid">
+      <button class="theme-card tc-night" data-theme-pick="night">
+        <span class="tc-prev"></span><b>Tungi Sehr</b><small>Oltin yulduzlar, yashil archa</small>
+      </button>
+      <button class="theme-card tc-sakura" data-theme-pick="sakura">
+        <span class="tc-prev"></span><b>Sakura Bahori</b><small>Gullagan daraxt, gulbarglar</small>
+      </button>
+      <button class="theme-card tc-neon" data-theme-pick="neon">
+        <span class="tc-prev"></span><b>Kosmik Neon</b><small>Kristall archa, neon nur</small>
+      </button>
+    </div>
+    <button class="btn ghost" data-close>Yopish</button>
+  </div>
+</div>
+
+<!-- Sharcha (do'st) ma'lumoti va maktubi -->
+<div id="m-ball" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div class="center">
+      <span id="ballAv" class="av big-av"></span>
+      <h2 id="ballName"></h2>
+      <div id="ballScore" class="big">0%</div>
+      <span id="ballBadge" class="badge"></span>
+    </div>
+    <div id="ballLetter" class="letter-box"></div>
+    <button id="ballVisit" class="btn gold">🎄 Archasiga mehmonga borish</button>
+    <button class="btn ghost" data-close>Yopish</button>
+  </div>
+</div>
+
+<!-- Maktub yozish -->
+<div id="m-letter" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <h2>💌 Qalb Maktubi</h2>
+    <textarea id="lt" rows="5" maxlength="500" placeholder="Dilingizdagini yozing…"></textarea>
+    <label class="check"><input type="checkbox" id="anon"> <span>Anonim qoldirish</span></label>
+    <p class="mut small">Anonim maktub muallifi, egasi archasini 2 ta do'stiga ulashgandan keyin ochiladi.</p>
+    <button id="btnSendLetter" class="btn gold">Yuborish</button>
+    <button class="btn ghost" data-close>Bekor qilish</button>
+  </div>
+</div>
+
+<!-- Darajalar -->
+<div id="m-legend" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <h2>🎄 Darajalar</h2>
+    <div class="legend">
+      <span><i class="dot d4"></i>86–100% · Qalb Kaliti Egasi</span>
+      <span><i class="dot d3"></i>61–85% · Sirdosh</span>
+      <span><i class="dot d2"></i>31–60% · Yaqin Do'st</span>
+      <span><i class="dot d1"></i>0–30% · Yangi Tanish</span>
+    </div>
+    <p class="mut">Do'stingiz testda qancha ball olsa, archaning shu shoxiga osiladi. Sharchani bossangiz, natijasi va maktubi ochiladi.</p>
+    <button class="btn ghost" data-close>Yopish</button>
+  </div>
+</div>
+
+<!-- Bizning Archamiz sandig'i -->
+<div id="m-chest" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <h2>💎 Bizning Archamiz</h2>
+    <p class="mut">Faqat ikkalangiz ko'radigan xotiralar sandig'i.</p>
+    <div id="chestList"></div>
+    <textarea id="chestText" rows="3" maxlength="400" placeholder="Yangi xotira…"></textarea>
+    <button id="btnAddMemory" class="btn gold">Sandiqqa solish</button>
+    <button class="btn ghost" data-close>Yopish</button>
+  </div>
+</div>
+
+<!-- Umumiy modal (JS to'ldiradi) -->
+<div id="m-generic" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div id="genericBody"></div>
+    <button class="btn ghost" data-close>Yopish</button>
+  </div>
+</div>
+
+<!-- Qalb Chirog'i yoqilganda chiqadigan effekt -->
+<div id="lanternBurst" class="burst" hidden>
+  <div class="burst-flame">🔥</div>
+  <div class="burst-txt" id="burstTxt">+50</div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- Story rasmlari uchun yashirin canvas (1080x1920) -->
+<canvas id="storyCanvas" width="1080" height="1920" hidden></canvas>
+
 <script src="/app.js"></script>
 </body>
 </html>
