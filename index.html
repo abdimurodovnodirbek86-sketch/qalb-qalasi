@@ -50,6 +50,7 @@
       <p id="errText" class="mut"></p>
       <p class="mut">Firebase → Realtime Database → Rules da <code>.read</code> va <code>.write</code> ruxsat berilgan bo'lishi kerak.</p>
       <button id="btnRetry" class="btn gold">Qayta urinish</button>
+      <button class="btn ghost js-report">🐞 Muammo haqida yozish</button>
     </div>
   </section>
 
@@ -186,6 +187,7 @@
           <button id="btnTG" class="btn">📲 Telegram Story</button>
         </div>
         <button id="btnEdit" class="link-btn">✏️ Javoblarimni o'zgartirish</button>
+        <button id="btnAdmin" class="btn gold js-admin" hidden>👑 Admin Panel</button>
       </div>
 
       <!-- Faqat boshqaning archasida -->
@@ -315,6 +317,24 @@
     <button id="btnPpTG" class="btn gold">📲 Telegram Story'ga qo'yish</button>
     <button id="btnPpIG" class="btn ig">📸 Instagram Story'ga qo'yish</button>
     <button id="btnPpShare" class="btn">🔗 Havolani yuborish</button>
+    <button class="btn ghost js-report">🐞 Muammo haqida yozish</button>
+    <button class="btn gold js-admin" hidden>👑 Admin Panel</button>
+  </section>
+
+  <!-- ===== ADMIN PANEL (faqat admin uchun) ===== -->
+  <section id="screen-admin" class="screen">
+    <h2 class="sec-title">👑 Admin Panel</h2>
+    <div class="adm-stats">
+      <div class="glass"><b id="admUsers">0</b><span>👥 Jami</span></div>
+      <div class="glass"><b id="admToday">0</b><span>🟢 Bugun</span></div>
+      <div class="glass"><b id="admTests">0</b><span>🎯 Testlar</span></div>
+      <div class="glass"><b id="admBanned">0</b><span>🚫 Ban</span></div>
+    </div>
+    <button id="admBroadcast" class="btn gold">📣 Ommaviy xabar (Broadcast)</button>
+    <input id="admSearch" type="text" placeholder="🔎 Ism, @username yoki ID bo'yicha qidirish">
+    <div id="admCount" class="mut" style="margin:4px 4px 8px"></div>
+    <div id="admList"></div>
+    <button id="admBack" class="btn ghost">← Archaga qaytish</button>
   </section>
 
 </main>
@@ -399,6 +419,28 @@
     <textarea id="chestText" rows="3" maxlength="400" placeholder="Yangi xotira…"></textarea>
     <button id="btnAddMemory" class="btn gold">Sandiqqa solish</button>
     <button class="btn ghost" data-close>Yopish</button>
+  </div>
+</div>
+
+<!-- Muammo haqida yozish -->
+<div id="m-report" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <h2>🐞 Muammo haqida yozish</h2>
+    <p class="mut">Nima ishlamayapti? Qisqacha yozing, xabar to'g'ridan-to'g'ri ilova yaratuvchisiga boradi.</p>
+    <textarea id="rpText" rows="5" maxlength="1000" placeholder="Masalan: Testni yechganda ekran qotib qoldi…"></textarea>
+    <button id="rpSend" class="btn gold">Yuborish</button>
+    <button class="btn ghost" data-close>Bekor qilish</button>
+  </div>
+</div>
+
+<!-- Broadcast (admin) -->
+<div id="m-broadcast" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <h2>📣 Ommaviy xabar</h2>
+    <p class="mut">Botni ishga tushirgan barcha foydalanuvchilarga yuboriladi (bloklanganlarga yo'q). Xabar tagida «🎄 Archamni ochish» tugmasi chiqadi.</p>
+    <textarea id="bcText" rows="6" maxlength="3500" placeholder="Xabar matni…"></textarea>
+    <button id="bcSend" class="btn gold">📣 Hammaga yuborish</button>
+    <button class="btn ghost" data-close>Bekor qilish</button>
   </div>
 </div>
 
