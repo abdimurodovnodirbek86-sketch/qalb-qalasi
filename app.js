@@ -131,6 +131,7 @@ async function updatePower(oid) {
 const getQs = cs => {
   const a = QS.map((q, k) => ({ q: q.q, o: q.o, a: cs.answers[k] }));
   if (cs.custom) a.push({ q: cs.custom.q, o: cs.custom.o, a: cs.custom.a });
+  (cs.customs || []).forEach(c => a.push({ q: c.q, o: c.o, a: c.a }));
   return a;
 };
 // Ichki dunyo foizlari (javoblaringizdan)
@@ -212,7 +213,12 @@ function layerGeom(yt, yb) {
 }
 function ballsSVG(vs) {
   const fl = { 1: [], 2: [], 3: [], 4: [] };
-  Object.entries(vs || {}).forEach(([k, v]) => fl[floorOf(v.score || 0)].push({ k, ...v }));
+  const placed = [];
+  Object.entries(vs || {}).forEach(([k, v]) => {
+    if (typeof PL !== 'undefined' && PL && cur && PL.oid === cur.oid && k === me.id) return;
+    if (typeof v.x === 'number' && typeof v.y === 'number') { placed.push({ k, ...v }); return; }
+    fl[floorOf(v.score || 0)].push({ k, ...v });
+  });
   Object.values(fl).forEach(a => a.sort((x, y) => (y.score || 0) - (x.score || 0)));
   let s = '', n = 0;
   const dy = [0, 8, -4, 8, 0, -4];
@@ -240,6 +246,7 @@ function ballsSVG(vs) {
       for (let i = showList.length; i < cap; i++) s += `<circle class="slot-empty" cx="${t.xs[i]}" cy="${t.y + dy[i]}" r="5.5"/>`;
     }
   });
+  placed.forEach((v, i) => { s += shapeBall(v, v.k, v.x / 100 * 400, v.y / 100 * 724, 15, v.shape || 'classic', v.color || 'gold', 'p' + i); });
   return s;
 }
 function renderTree(vs) {
@@ -438,6 +445,7 @@ async function saveTree() {
   const cq = $('#cq').value.trim();
   const o = [$('#co0').value.trim(), $('#co1').value.trim(), $('#co2').value.trim()].filter(Boolean);
   const cs = { answers: SA, createdAt: Date.now() };
+  if (cur && cur.own && cur.cs && cur.cs.customs) cs.customs = cur.cs.customs;
   if (cq && o.length >= 2) cs.custom = { q: cq, o, a: Math.min(parseInt($('#ca').value, 10), o.length - 1) };
   show('loading');
   await D.p('castles/' + me.id, cs);
@@ -471,7 +479,7 @@ async function answer(k) {
   show('loading');
   const prev = await D.g(`visits/${oid}/${me.id}`);
   const best = Math.max(prev ? prev.score || 0 : 0, score);
-  await D.p(`visits/${oid}/${me.id}`, { name: me.name, photo: me.photo, score: best, time: Date.now() });
+  await D.u(`visits/${oid}/${me.id}`, { name: me.name, photo: me.photo, score: best, time: Date.now() });
   await updatePower(oid);
   notify({ ownerId: oid, type: 'test', score });
   const f = floorOf(best);
@@ -513,7 +521,7 @@ async function lettersView() {
   const list = Object.entries(L || {}).sort((a, b) => b[1].time - a[1].time);
   if (!list.length) { box.innerHTML = `<div class="card glass center"><p>Hozircha maktub yo'q.</p><p class="mut">Archangizni ulashing, do'stlaringiz yozadi!</p><button class="btn gold" data-act="share">Ulashish</button></div>`; return; }
   box.innerHTML = list.map(([k, l]) => {
-    const n = Object.keys(l.opened || {}).length, hidden = l.anon && n < 2;
+    const n = Object.keys(l.opened || {}).length, hidden = l.anon && n < 2 && !l.revealed;
     return `<div class="glass letter"><div class="letter-head">${hidden ? '<span class="av">?</span>' : avEl(l, 38)}<b>${hidden ? 'Anonim muallif 🔒' : esc(l.name) + (l.anon ? ' (anonim edi)' : '')}</b></div><p>${esc(l.text)}</p>${hidden ? `<div class="mut">Muallifni ochish: ${n}/2 do'st archangizga kirdi</div><button class="btn" data-unlock="${esc(k)}">🔓 2 ta do'stga ulashish</button>` : ''}</div>`;
   }).join('');
 }
@@ -877,7 +885,7 @@ async function afterInit() {
   try {
     const r = await apiX('/api/me');
     if (r.banned) return blockBanned();
-    if (r.admin) $$('.js-admin').forEach(b => { b.hidden = false; });
+    if (r.admin) { window.__admin = true; $$('.js-admin').forEach(b => { b.hidden = false; }); }
   } catch (e) {}
 }
 function blockBanned() {
@@ -950,7 +958,384 @@ function bindAdmin() {
   };
 }
 
+/* =====================================================
+   NEXT-GEN BLOKLAR
+   1) Erkin joylashtirish (drag & drop)   2) Jonli effektlar
+   3) Yulduz tutish + do'kon               4) Savollar konstruktori
+   ===================================================== */
+
+/* ---------- 1) ERKIN JOYLASHTIRISH: shakl, rang, surib qo'yish ---------- */
+const SHAPES = ['classic', 'heart', 'star', 'diamond'];
+const COLORS = [
+  { id: 'gold', a: '#fff3b0', b: '#d89a1a' }, { id: 'ruby', a: '#ff8fa0', b: '#b3122a' },
+  { id: 'emerald', a: '#8dffc4', b: '#0a8f55' }, { id: 'sapphire', a: '#a5e4ff', b: '#1a6fc4' },
+  { id: 'violet', a: '#d6b8ff', b: '#6a2fc4' }, { id: 'pink', a: '#ffc2da', b: '#e0568f' },
+  { id: 'cyan', a: '#b8fcff', b: '#12a8c8' }, { id: 'silver', a: '#ffffff', b: '#8a93b0' }
+];
+let PL = null; // joylashtirish rejimi: { oid, shape, color, x, y }  (x, y — foizda)
+
+function ensureDefs() {
+  const defs = $('#treeSvg defs');
+  if (!defs || $('#cg_gold')) return;
+  defs.insertAdjacentHTML('beforeend', COLORS.map(c =>
+    `<radialGradient id="cg_${c.id}" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="${c.a}"/><stop offset="1" stop-color="${c.b}"/></radialGradient>`).join(''));
+}
+function shapeD(shape, cx, cy, r) {
+  if (shape === 'heart') {
+    return `M${cx} ${cy + r * 1.05} C${cx - r * 1.7} ${cy - r * .05} ${cx - r * .95} ${cy - r * 1.45} ${cx} ${cy - r * .5} C${cx + r * .95} ${cy - r * 1.45} ${cx + r * 1.7} ${cy - r * .05} ${cx} ${cy + r * 1.05}Z`;
+  }
+  if (shape === 'star') {
+    let d = '';
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .6 : r * 1.35;
+      d += `${i ? 'L' : 'M'}${(cx + rr * Math.cos(a)).toFixed(1)} ${(cy + rr * Math.sin(a)).toFixed(1)}`;
+    }
+    return d + 'Z';
+  }
+  if (shape === 'diamond') return `M${cx} ${cy - r * 1.3}L${cx + r * 1.05} ${cy}L${cx} ${cy + r * 1.3}L${cx - r * 1.05} ${cy}Z`;
+  return `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+}
+function shapeBall(v, k, cx, cy, r, shape, colorId, uid, cls) {
+  const c = COLORS.find(x => x.id === colorId) || COLORS[0];
+  const nm = esc((v.name || '').split(' ')[0].slice(0, 9));
+  let s = `<g class="${cls || 'ball'}" data-k="${esc(k)}" style="animation-delay:${((uid.length * 7) % 20) / 10}s">`;
+  s += `<line x1="${cx}" y1="${cy - r * 1.5}" x2="${cx}" y2="${cy - r * 1.1}" stroke="#ffd36b" stroke-width="1.8"/><rect x="${cx - 3.5}" y="${cy - r * 1.5 - 4}" width="7" height="5" rx="2" fill="#ffd36b"/>`;
+  s += `<path d="${shapeD(shape, cx, cy, r)}" fill="url(#cg_${c.id})" stroke="#ffe9a0" stroke-width="2.4" stroke-linejoin="round"/>`;
+  s += `<clipPath id="cc${uid}"><path d="${shapeD(shape, cx, cy, r * .66)}"/></clipPath>`;
+  s += v.photo
+    ? `<image href="${esc(v.photo)}" x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" clip-path="url(#cc${uid})" preserveAspectRatio="xMidYMid slice"/>`
+    : `<text x="${cx}" y="${cy + r * .3}" text-anchor="middle" fill="#fff" font-size="${r}" font-weight="700">${esc((v.name || '?')[0].toUpperCase())}</text>`;
+  s += `<ellipse cx="${cx - r * .38}" cy="${cy - r * .5}" rx="${r * .3}" ry="${r * .15}" fill="#fff" opacity=".3"/>`;
+  if ((v.score || 0) >= 86) s += `<text x="${cx + r * .95}" y="${cy - r * .9}" text-anchor="middle" font-size="13">👑</text>`;
+  s += `<text class="ball-name" x="${cx}" y="${cy + r * 1.3 + 9}">${nm}</text></g>`;
+  return s;
+}
+function svgPt(e) {
+  const s = $('#treeSvg'), p = s.createSVGPoint();
+  p.x = e.clientX; p.y = e.clientY;
+  return p.matrixTransform(s.getScreenCTM().inverse());
+}
+function drawGhost() {
+  const old = $('#ghost'); if (old) old.remove();
+  const mv = (cur && cur.vs && cur.vs[me.id]) || {};
+  const v = { name: me.name, photo: me.photo, score: mv.score || 0 };
+  const cx = PL.x / 100 * 400, cy = PL.y / 100 * 724;
+  $('#treeSvg').insertAdjacentHTML('beforeend',
+    `<g id="ghost"><circle class="ghost-ring" cx="${cx}" cy="${cy}" r="30"/>${shapeBall(v, me.id, cx, cy, 17, PL.shape, PL.color, 'gh', 'ghost-b')}</g>`);
+}
+function moveGhost(e) {
+  const p = svgPt(e);
+  const y = Math.max(130, Math.min(630, p.y));
+  const hw = Math.max(18, hwAt(y) - 14);
+  const x = Math.max(200 - hw, Math.min(200 + hw, p.x));
+  PL.x = x / 400 * 100; PL.y = y / 724 * 100;
+  drawGhost();
+}
+function buildPlacePanel() {
+  $$('#shapeRow button').forEach(b => {
+    b.classList.toggle('on', b.dataset.shape === PL.shape);
+    b.onclick = () => { PL.shape = b.dataset.shape; buildPlacePanel(); drawGhost(); };
+  });
+  $('#colorRow').innerHTML = COLORS.map(c => `<button class="sw${c.id === PL.color ? ' on' : ''}" data-c="${c.id}" style="background:radial-gradient(circle at 35% 30%,${c.a},${c.b})" aria-label="${c.id}"></button>`).join('');
+  $$('#colorRow .sw').forEach(b => b.onclick = () => { PL.color = b.dataset.c; buildPlacePanel(); drawGhost(); });
+}
+async function startPlace(oid) {
+  await openTree(oid);
+  const v = cur && cur.vs && cur.vs[me.id];
+  if (!v) return toast('Avval testni yeching');
+  zoom = 1; applyZoom();
+  PL = { oid, shape: v.shape || 'classic', color: v.color || 'gold', x: typeof v.x === 'number' ? v.x : 50, y: typeof v.y === 'number' ? v.y : 62 };
+  renderTree(cur.vs);
+  $('#treeSvg').classList.add('placing'); $('#treeWrap').classList.add('placing');
+  afterTree(); buildPlacePanel(); drawGhost();
+  toast("Sharchani barmog'ingiz bilan surib, xohlagan shoxga qo'ying");
+}
+function cancelPlace(silent) {
+  PL = null;
+  $('#treeSvg').classList.remove('placing'); $('#treeWrap').classList.remove('placing');
+  const g = $('#ghost'); if (g) g.remove();
+  $('#placePanel').hidden = true;
+  if (!silent && cur) openTree(cur.oid);
+}
+async function savePlace() {
+  const { oid, shape, color, x, y } = PL;
+  await D.u(`visits/${oid}/${me.id}`, { shape, color, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
+  PL = null; cancelPlace(true);
+  toast('Sharchangiz archaga osildi 🎄');
+  haptic('medium');
+  openTree(oid);
+}
+function bindPlaceDrag() {
+  const svg = $('#treeSvg');
+  let drag = false;
+  svg.addEventListener('pointerdown', e => {
+    if (!PL) return;
+    drag = true;
+    try { svg.setPointerCapture(e.pointerId); } catch (err) {}
+    moveGhost(e); e.preventDefault();
+  });
+  svg.addEventListener('pointermove', e => { if (drag && PL) moveGhost(e); });
+  const up = () => { drag = false; };
+  svg.addEventListener('pointerup', up);
+  svg.addEventListener('pointercancel', up);
+}
+
+/* ---------- 2) JONLI EFFEKTLAR (mushakbozlik, qor, yuraklar) ---------- */
+const FXN = { fireworks: ['🎆', 'mushakbozlik'], snow: ['❄️', "qor yog'dirish"], hearts: ['❤️', "yuraklar yomg'iri"] };
+let lastFx = 0, rxBusy = false;
+
+function playFx(type, label) {
+  return new Promise(resolve => {
+    const dpr = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight;
+    const c = document.createElement('canvas');
+    c.className = 'fx-canvas'; c.width = W * dpr; c.height = H * dpr;
+    document.body.appendChild(c);
+    const x = c.getContext('2d'); x.scale(dpr, dpr);
+    let ban = null;
+    if (label) { ban = document.createElement('div'); ban.className = 'fx-banner'; ban.textContent = label; document.body.appendChild(ban); }
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    const parts = [], start = performance.now(), DUR = 5600;
+    let last = 0;
+    if (type === 'snow') for (let i = 0; i < 150; i++) parts.push({ x: rnd(0, W), y: rnd(-H, 0), vy: rnd(.8, 2.6), ph: rnd(0, 6), r: rnd(1.5, 5), a: rnd(.5, 1) });
+    const burst = () => {
+      const cx = rnd(W * .15, W * .85), cy = rnd(H * .12, H * .5), hue = rnd(0, 360);
+      for (let i = 0; i < 46; i++) {
+        const a = Math.PI * 2 * i / 46 + rnd(-.1, .1), sp = rnd(1.5, 5.2);
+        parts.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, hue: hue + rnd(-20, 20), r: rnd(1.6, 3) });
+      }
+    };
+    const heart = (cx, cy, s) => {
+      x.beginPath(); x.moveTo(cx, cy + s * .9);
+      x.bezierCurveTo(cx - s * 1.5, cy - s * .1, cx - s * .9, cy - s * 1.3, cx, cy - s * .45);
+      x.bezierCurveTo(cx + s * .9, cy - s * 1.3, cx + s * 1.5, cy - s * .1, cx, cy + s * .9);
+      x.fill();
+    };
+    function frame(now) {
+      const t = now - start;
+      if (t > DUR) { c.remove(); if (ban) ban.remove(); return resolve(); }
+      if (type === 'fireworks') {
+        x.globalCompositeOperation = 'destination-out'; x.fillStyle = 'rgba(0,0,0,.2)'; x.fillRect(0, 0, W, H);
+        x.globalCompositeOperation = 'lighter';
+        if (t < 4200 && now - last > 420) { burst(); last = now; }
+        for (let i = parts.length - 1; i >= 0; i--) {
+          const p = parts[i];
+          p.x += p.vx; p.y += p.vy; p.vy += .045; p.vx *= .992; p.life -= .012;
+          if (p.life <= 0) { parts.splice(i, 1); continue; }
+          x.fillStyle = `hsla(${p.hue},100%,60%,${p.life})`;
+          x.beginPath(); x.arc(p.x, p.y, p.r, 0, 7); x.fill();
+        }
+      } else if (type === 'snow') {
+        x.clearRect(0, 0, W, H);
+        x.globalAlpha = t > DUR - 900 ? Math.max(0, (DUR - t) / 900) : 1;
+        parts.forEach(p => {
+          p.y += p.vy; p.x += Math.sin(t / 700 + p.ph) * .7;
+          if (p.y > H + 10) { p.y = -10; p.x = rnd(0, W); }
+          x.fillStyle = `rgba(255,255,255,${p.a})`; x.shadowColor = '#cfe8ff'; x.shadowBlur = 8;
+          x.beginPath(); x.arc(p.x, p.y, p.r, 0, 7); x.fill();
+        });
+        x.shadowBlur = 0; x.globalAlpha = 1;
+      } else {
+        x.clearRect(0, 0, W, H);
+        if (t < 4200 && now - last > 90) { last = now; parts.push({ x: rnd(0, W), y: H + 30, vy: rnd(1.4, 3.2), ph: rnd(0, 6), s: rnd(8, 20), life: 1 }); }
+        for (let i = parts.length - 1; i >= 0; i--) {
+          const p = parts[i];
+          p.y -= p.vy; p.x += Math.sin(t / 500 + p.ph) * .9; p.life = Math.min(1, Math.max(0, p.y / (H * .35)));
+          if (p.y < -40) { parts.splice(i, 1); continue; }
+          x.globalAlpha = Math.max(.25, p.life);
+          x.fillStyle = i % 2 ? '#ff4d6d' : '#ff8fba'; x.shadowColor = '#ff4d6d'; x.shadowBlur = 12;
+          heart(p.x, p.y, p.s);
+        }
+        x.shadowBlur = 0; x.globalAlpha = 1;
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  });
+}
+async function sendFx(kind) {
+  if (!cur || cur.own || !FXN[kind]) return;
+  if (Date.now() - lastFx < 15000) return toast('Biroz kuting ⏳');
+  lastFx = Date.now();
+  await D.a(`reactions/${cur.oid}`, { from: me.id, name: me.name, type: kind, time: Date.now(), seen: false });
+  notify({ ownerId: cur.oid, type: 'fx', fx: kind });
+  haptic('light');
+  toast(`${FXN[kind][0]} Yuborildi!`);
+  playFx(kind, `${FXN[kind][0]} Siz ${FXN[kind][1]} yubordingiz`);
+}
+async function checkReactions() {
+  if (rxBusy || document.hidden || PL) return;
+  rxBusy = true;
+  try {
+    const R = await D.g('reactions/' + me.id);
+    const list = Object.entries(R || {}).filter(([k, r]) => !r.seen).sort((a, b) => a[1].time - b[1].time);
+    for (const [k, r] of list.slice(0, 3)) {
+      await D.u(`reactions/${me.id}/${k}`, { seen: true });
+      const f = FXN[r.type];
+      if (f) await playFx(r.type, `${f[0]} ${r.name} sizga ${f[1]} yubordi!`);
+    }
+    for (const [k] of list.slice(3)) await D.u(`reactions/${me.id}/${k}`, { seen: true });
+  } catch (e) {}
+  rxBusy = false;
+}
+
+/* ---------- 3) YULDUZ TUTISH + DO'KON ---------- */
+const COST_REVEAL = 30;
+const THEME_COST = { sakura: 100, neon: 200 };
+let starSave;
+const themeOk = t => t === 'night' || !!window.__admin || !!(meData.unlocked && meData.unlocked[t]);
+function setStarsUI() { const e = $('#starN'); if (e) e.textContent = meData.stars || 0; }
+function addStars(n) {
+  meData.stars = (meData.stars || 0) + n;
+  setStarsUI();
+  clearTimeout(starSave);
+  starSave = setTimeout(() => { D.u('users/' + me.id, { stars: meData.stars }).catch(() => {}); }, 800);
+}
+function maybeSpawnStar() {
+  if (document.hidden || !isActive('home') || PL || document.querySelector('.modal:not(.hidden)')) return;
+  if (document.querySelector('.gold-star')) return;
+  const b = document.createElement('button');
+  b.className = 'gold-star'; b.textContent = '🌟'; b.setAttribute('aria-label', 'Oltin yulduz');
+  b.style.top = (18 + Math.random() * 30) + 'vh';
+  b.onclick = () => {
+    b.remove(); addStars(10); haptic('medium');
+    toast('+10 ⭐ Yulduz tutdingiz!');
+  };
+  document.body.appendChild(b);
+  setTimeout(() => b.remove(), 6700);
+}
+function refreshThemeLocks() {
+  $$('[data-theme-pick]').forEach(b => {
+    const t = b.dataset.themePick, lk = !themeOk(t);
+    b.classList.toggle('locked', lk);
+    b.dataset.price = lk ? `🔒 ${THEME_COST[t]} ⭐` : '';
+  });
+}
+async function spendStars(cost) {
+  const fresh = (await D.g('users/' + me.id)) || {};
+  const st = fresh.stars || 0;
+  if (st < cost) { toast(`Yulduz yetmaydi: ${st}/${cost} ⭐`); return false; }
+  meData.stars = st - cost; setStarsUI();
+  await D.u('users/' + me.id, { stars: meData.stars });
+  return true;
+}
+async function buyTheme(t) {
+  if (!(await spendStars(THEME_COST[t]))) return;
+  await D.p(`users/${me.id}/unlocked/${t}`, true);
+  meData.unlocked = { ...(meData.unlocked || {}), [t]: true };
+  refreshThemeLocks(); setTheme(t); closeModals();
+  toast(`🎨 ${THEME_NAMES[t]} ochildi!`);
+}
+async function revealLetter(key) {
+  if (!(await spendStars(COST_REVEAL))) return;
+  await D.u(`letters/${me.id}/${key}`, { revealed: true });
+  toast('🔓 Muallif ochildi!');
+  lettersView();
+}
+function openShop() { renderShop(); openModal('m-shop'); }
+function renderShop() {
+  $('#shopBody').innerHTML = `<div class="center"><div class="big">${meData.stars || 0} ⭐</div><p class="mut">Archa atrofida uchib o'tgan 🌟 ni tuting: har biri +10 ⭐</p></div>
+  <div class="glass letter"><b>🔓 Anonim maktub muallifi</b><p class="mut small">«Maktublar» bo'limida ${COST_REVEAL} ⭐ evaziga ochiladi.</p></div>
+  ${['sakura', 'neon'].map(t => `<div class="glass letter shop-row"><div><b>🎨 ${THEME_NAMES[t]}</b><div class="mut small">${themeOk(t) ? '✅ Ochiq' : THEME_COST[t] + ' ⭐'}</div></div>${themeOk(t) ? `<button class="mini ok" data-use="${t}">Qo'llash</button>` : `<button class="mini" data-buy="${t}">Ochish</button>`}</div>`).join('')}`;
+}
+
+/* ---------- 4) SAVOLLAR KONSTRUKTORI ---------- */
+async function myCastle() { return (cur && cur.own && cur.cs) ? cur.cs : await D.g('castles/' + me.id); }
+function renderQB(list) {
+  $('#qbList').innerHTML = list.map((c, i) => `<div class="glass letter"><div class="letter-head"><b style="flex:1">${i + 1}. ${esc(c.q)}</b><button class="mini danger" data-del="${i}">🗑</button></div><div class="mut small">${c.o.map((o, k) => (k === c.a ? '✅ ' : '• ') + esc(o)).join('<br>')}</div></div>`).join('') || `<p class="mut">Hozircha o'z savolingiz yo'q.</p>`;
+  $('#qbAdd').disabled = list.length >= 5;
+  const q = $('#qbCount'); if (q) q.textContent = list.length;
+}
+async function openQBuilder() {
+  const cs = await myCastle();
+  if (!cs) return toast('Avval savollarga javob bering');
+  renderQB(cs.customs || []);
+  ['qbQ', 'qbO0', 'qbO1', 'qbO2', 'qbO3'].forEach(i => { $('#' + i).value = ''; });
+  openModal('m-qbuilder');
+}
+async function saveCustoms(list) {
+  await D.p('castles/' + me.id + '/customs', list.length ? list : null);
+  if (cur && cur.own && cur.cs) cur.cs.customs = list;
+  renderQB(list);
+}
+async function addCustomQ() {
+  const cs = await myCastle(), list = ((cs && cs.customs) || []).slice();
+  if (list.length >= 5) return toast("Eng ko'pi bilan 5 ta");
+  const q = $('#qbQ').value.trim(), o = [0, 1, 2, 3].map(i => $('#qbO' + i).value.trim());
+  if (!q || o.some(v => !v)) return toast("Savol va 4 ta variantni to'ldiring");
+  if (new Set(o.map(v => v.toLowerCase())).size < 4) return toast("Variantlar har xil bo'lsin");
+  list.push({ q, o, a: parseInt($('#qbA').value, 10) });
+  await saveCustoms(list);
+  ['qbQ', 'qbO0', 'qbO1', 'qbO2', 'qbO3'].forEach(i => { $('#' + i).value = ''; });
+  toast("Savol qo'shildi ✅");
+}
+async function delCustomQ(i) {
+  const cs = await myCastle(), list = ((cs && cs.customs) || []).slice();
+  list.splice(i, 1);
+  await saveCustoms(list);
+}
+
+/* ---------- Mavjud funksiyalarga ulanish (o'rab olish) ---------- */
+const _openTree = openTree;
+openTree = async function (oid, silent) {
+  const r = await _openTree(oid, silent);
+  try { afterTree(); } catch (e) {}
+  return r;
+};
+const _show = show;
+show = function (n) { if (PL && n !== 'home') cancelPlace(true); return _show(n); };
+const _showBall = showBall;
+showBall = function (k) { if (PL) return; return _showBall(k); };
+const _lettersView = lettersView;
+lettersView = async function () {
+  await _lettersView();
+  $$('#letterList [data-unlock]').forEach(b => b.insertAdjacentHTML('afterend', `<button class="btn ig" data-reveal="${esc(b.dataset.unlock)}">⭐ ${COST_REVEAL} yulduz bilan ochish</button>`));
+};
+function afterTree() {
+  if (!cur) return;
+  if (PL && PL.oid !== cur.oid) cancelPlace(true);
+  if (cur.own) { renderQB(cur.cs.customs || []); setStarsUI(); }
+  else $('#btnPlace').hidden = !(cur.vs && cur.vs[me.id]);
+  if (PL) {
+    $('#ownActions').hidden = true; $('#visitActions').hidden = true; $('#bridgeCard').hidden = true;
+    $('#placePanel').hidden = false;
+  }
+}
+
+function bindNextgen() {
+  $('#starPill').onclick = openShop;
+  $('#shopBody').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.buy) buyTheme(b.dataset.buy);
+    if (b.dataset.use) { setTheme(b.dataset.use); closeModals(); }
+  };
+  $('#m-theme').addEventListener('click', e => {
+    const b = e.target.closest('[data-theme-pick]'); if (!b) return;
+    const t = b.dataset.themePick;
+    if (themeOk(t)) return;
+    e.stopPropagation(); e.preventDefault();
+    buyTheme(t);
+  }, true);
+  $$('.fxb').forEach(b => b.onclick = () => sendFx(b.dataset.fx));
+  $('#btnPlace').onclick = () => startPlace(cur.oid);
+  $('#btnResPlace').onclick = () => startPlace($('#btnResBack').dataset.oid);
+  $('#placeCancel').onclick = () => cancelPlace(false);
+  $('#placeSave').onclick = savePlace;
+  $('#btnQBuilder').onclick = openQBuilder;
+  $('#qbAdd').onclick = addCustomQ;
+  $('#qbList').onclick = e => { const b = e.target.closest('[data-del]'); if (b) delCustomQ(parseInt(b.dataset.del, 10)); };
+  $('#letterList').addEventListener('click', e => { const r = e.target.closest('[data-reveal]'); if (r) revealLetter(r.dataset.reveal); });
+  bindPlaceDrag();
+}
+function nextgenInit() {
+  ensureDefs(); setStarsUI(); refreshThemeLocks();
+  if (!themeOk(document.body.dataset.theme)) setTheme('night');
+  watch('rx', 'reactions/' + me.id, checkReactions);
+  checkReactions();
+  setInterval(maybeSpawnStar, 15000);
+}
+
 bind();
 bindAdmin();
+bindNextgen();
 setTheme(getTheme());
-init().then(afterInit);
+init().then(afterInit).then(nextgenInit);
