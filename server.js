@@ -103,6 +103,7 @@ app.post('/api/notify', async (req, res) => {
     if (type === 'test') text = `🏰 <b>${name}</b> qal'angizdagi testni yechdi!\nNatija: <b>${Number(score) || 0}%</b> ✨`;
     else if (type === 'letter') text = `💌 Sizga yangi <b>Qalb Maktubi</b> keldi! Ilovada o'qing.`;
     else if (type === 'light') text = `✨ <b>${name}</b> qal'angizga Nur yoqdi!`;
+    else if (type === 'fx') text = `${({ fireworks: '🎆', snow: '❄️', hearts: '❤️' })[(req.body || {}).fx] || '🎉'} <b>${name}</b> sizning archangizga effekt yubordi!`;
     else return res.json({ ok: false });
     await bot.telegram.sendMessage(ownerId, text, { parse_mode: 'HTML', ...openBtn("🏰 Qal'amni ochish") });
     res.json({ ok: true });
