@@ -167,6 +167,139 @@ app.get('/s/:id.png', (req, res) => {
   res.set('Content-Type', 'image/png').set('Cache-Control', 'public, max-age=600').send(b);
 });
 
+/* ===== ADMIN + BUG TRACKER (server) ===== */
+const ADMIN_ID = String(process.env.ADMIN_ID || '').trim();
+const uidOf = req => { const u = checkInit(req.get('X-Init-Data') || ''); return u ? String(u.id) : null; };
+const isAdmin = req => !!ADMIN_ID && uidOf(req) === ADMIN_ID;
+const adminOnly = (req, res, next) => isAdmin(req) ? next() : res.status(403).json({ error: "ruxsat yo'q" });
+const cleanId = v => String(v || '').replace(/[^\w-]/g, '').slice(0, 40);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Men kimman: admin yoki bloklanganmi (+ oxirgi kirish vaqti yoziladi)
+app.get('/api/me', async (req, res) => {
+  const id = uidOf(req);
+  if (!id) return res.json({ admin: false, banned: false });
+  try { await db('PATCH', 'users/' + id, { lastSeen: Date.now() }); } catch (e) {}
+  let banned = false;
+  try { banned = (await db('GET', 'banned/' + id)) === true; } catch (e) {}
+  res.json({ admin: id === ADMIN_ID, banned });
+});
+
+// Statistika
+app.get('/api/admin/stats', adminOnly, async (req, res) => {
+  try {
+    const [users, visits, banned] = await Promise.all([db('GET', 'users'), db('GET', 'visits'), db('GET', 'banned')]);
+    const startOfDay = Date.now() - ((Date.now() + 5 * 3600e3) % 86400e3); // Toshkent vaqti (UTC+5)
+    const ids = Object.keys(users || {});
+    res.json({
+      users: ids.length,
+      today: ids.filter(k => (users[k].lastSeen || 0) >= startOfDay).length,
+      tests: Object.values(visits || {}).reduce((a, o) => a + Object.keys(o || {}).length, 0),
+      banned: Object.keys(banned || {}).length
+    });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Foydalanuvchilar ro'yxati + qidiruv
+app.get('/api/admin/users', adminOnly, async (req, res) => {
+  try {
+    const q = String(req.query.q || '').toLowerCase().trim();
+    const [users, banned] = await Promise.all([db('GET', 'users'), db('GET', 'banned')]);
+    let list = Object.entries(users || {}).map(([id, u]) => ({
+      id, name: u.name || '', username: u.username || '', power: u.power || 0,
+      streak: u.streak || 0, lastSeen: u.lastSeen || 0, banned: !!(banned && banned[id])
+    }));
+    if (q) list = list.filter(u => u.id.includes(q) || u.name.toLowerCase().includes(q) || u.username.toLowerCase().includes(q));
+    list.sort((a, b) => (b.lastSeen - a.lastSeen) || (b.power - a.power));
+    res.json({ total: list.length, list: list.slice(0, 50) });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Ballni o'zgartirish
+app.post('/api/admin/power', adminOnly, async (req, res) => {
+  try {
+    const id = cleanId(req.body.id), val = Math.round(Number(req.body.power));
+    if (!id || !Number.isFinite(val)) return res.status(400).json({ error: "noto'g'ri qiymat" });
+    const u = (await db('GET', 'users/' + id)) || {};
+    await db('PATCH', 'users/' + id, { power: val, bonus: (u.bonus || 0) + (val - (u.power || 0)) });
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Ban / Unban
+app.post('/api/admin/ban', adminOnly, async (req, res) => {
+  try {
+    const id = cleanId(req.body.id), ban = !!req.body.ban;
+    if (!id || id === ADMIN_ID) return res.status(400).json({ error: "bu akkauntni bloklab bo'lmaydi" });
+    await db('PUT', 'banned/' + id, ban ? true : null);
+    await db('PATCH', 'users/' + id, { banned: ban });
+    if (ban) { try { await bot.telegram.sendMessage(id, "🚫 Qoidabuzarlik tufayli akkauntingiz bloklandi."); } catch (e) {} }
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// Ommaviy xabar (Broadcast) — fonda yuboriladi, tugagach sizga hisobot keladi
+let bcBusy = false;
+app.post('/api/admin/broadcast', adminOnly, async (req, res) => {
+  const text = String(req.body.text || '').trim().slice(0, 3500);
+  if (!text) return res.status(400).json({ error: "xabar bo'sh" });
+  if (bcBusy) return res.status(429).json({ error: "oldingi xabar hali yuborilmoqda" });
+  try {
+    const [users, banned] = await Promise.all([
+      fetch(`${DB}/users.json?shallow=true`).then(r => r.json()),
+      db('GET', 'banned')
+    ]);
+    const ids = Object.keys(users || {}).filter(id => /^\d+$/.test(id) && !(banned && banned[id]));
+    res.json({ started: ids.length });
+    bcBusy = true;
+    let ok = 0, fail = 0;
+    for (const id of ids) {
+      try { await bot.telegram.sendMessage(id, text, { ...openBtn("🎄 Archamni ochish") }); ok++; } catch (e) { fail++; }
+      await sleep(45);
+    }
+    bcBusy = false;
+    try { await bot.telegram.sendMessage(ADMIN_ID, `📣 Broadcast tugadi\n✅ Yetkazildi: ${ok}\n❌ Yetmadi: ${fail}`); } catch (e) {}
+  } catch (e) { bcBusy = false; if (!res.headersSent) res.status(500).json({ error: e.message }); }
+});
+
+// Bug tracker: xatolik va foydalanuvchi shikoyatlari -> sizning shaxsiy chatingizga
+const rateMap = new Map(), seenErr = new Map();
+const limited = (key, max, ms) => {
+  const now = Date.now(), a = (rateMap.get(key) || []).filter(t => now - t < ms);
+  if (a.length >= max) { rateMap.set(key, a); return true; }
+  a.push(now); rateMap.set(key, a); return false;
+};
+app.post('/api/report', async (req, res) => {
+  try {
+    if (!ADMIN_ID) return res.json({ ok: false });
+    const b = req.body || {};
+    const user = checkInit(b.initData || '');
+    const key = user ? String(user.id) : (req.ip || 'x');
+    if (limited(key, 15, 3600e3)) return res.json({ ok: false });
+    const kind = b.type === 'user' ? 'user' : 'error';
+    if (kind === 'error') {
+      const sig = key + '|' + String(b.msg || '').slice(0, 120), last = seenErr.get(sig);
+      if (last && Date.now() - last < 300e3) return res.json({ ok: true, dup: true });
+      seenErr.set(sig, Date.now());
+      if (seenErr.size > 500) seenErr.delete(seenErr.keys().next().value);
+    }
+    const cut = (v, n) => esc(String(v == null ? '' : v).slice(0, n));
+    const who = user
+      ? `${cut([user.first_name, user.last_name].filter(Boolean).join(' '), 60)}${user.username ? ' @' + cut(user.username, 40) : ''} (<code>${cut(user.id, 20)}</code>)`
+      : "noma'lum foydalanuvchi";
+    const dev = `${cut(b.platform, 30)}${b.tgVersion ? ' · TG ' + cut(b.tgVersion, 10) : ''}`;
+    const text = kind === 'user'
+      ? `🐞 <b>Muammo haqida xabar</b>\n👤 ${who}\n📱 ${dev}\n📍 Ekran: ${cut(b.screen, 30)}\n\n${cut(b.msg, 1500)}`
+      : `🚨 <b>Xatolik (bug)</b>\n👤 ${who}\n📱 ${dev}\n🧩 Funksiya: <code>${cut(b.fn, 60)}</code>\n📍 Ekran: ${cut(b.screen, 30)} · mavzu: ${cut(b.theme, 10)}\n❗ ${cut(b.msg, 500)}\n📄 ${cut(b.src, 100)} ${b.line ? cut(b.line, 8) + ':' + cut(b.col, 8) : ''}\n\n<pre>${cut(b.stack, 1200)}</pre>`;
+    await bot.telegram.sendMessage(ADMIN_ID, text, { parse_mode: 'HTML', disable_web_page_preview: true });
+    res.json({ ok: true });
+  } catch (e) { res.json({ ok: false }); }
+});
+
+/* ===== UXLAB QOLMASLIK (keep-alive) ===== */
+app.get('/health', (req, res) => res.send('ok'));
+if (APP_URL) setInterval(() => { fetch(APP_URL + '/health').catch(() => {}); }, 9 * 60 * 1000);
+
 app.listen(PORT, async () => {
   try {
     const me = await bot.telegram.getMe();
