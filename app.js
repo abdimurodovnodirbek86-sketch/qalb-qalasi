@@ -296,7 +296,7 @@ async function init() {
 
     const ref = params.get('ref') || '';
     const unlock = params.get('unlock');
-    if (ref && unlock && ref !== me.id) D.p(`letters/${ref}/${unlock}/opened/${me.id}`, true);
+    viralLanding(ref, unlock);
 
     watch('users', 'users', () => {
       if (isActive('rank')) renderRank();
@@ -478,9 +478,11 @@ async function answer(k) {
   const score = Math.round((T.ok / T.qs.length) * 100), oid = T.oid;
   show('loading');
   const prev = await D.g(`visits/${oid}/${me.id}`);
+  const prevLeader = await leaderOf(oid);
   const best = Math.max(prev ? prev.score || 0 : 0, score);
   await D.u(`visits/${oid}/${me.id}`, { name: me.name, photo: me.photo, score: best, time: Date.now() });
   await updatePower(oid);
+  topCheck(oid, prevLeader);
   notify({ ownerId: oid, type: 'test', score });
   const f = floorOf(best);
   $('#resScore').textContent = score + '%';
@@ -509,7 +511,7 @@ function writeLetter(oid) {
 async function sendLetter() {
   const text = $('#lt').value.trim();
   if (!text) return toast("Maktub bo'sh");
-  await D.a(`letters/${letterTarget}`, { fromId: me.id, name: me.name, photo: me.photo, anon: $('#anon').checked, text, time: Date.now() });
+  await D.a(`letters/${letterTarget}`, { fromId: me.id, name: me.name, photo: me.photo, anon: $('#anon').checked || ltKind === 'wish', kind: ltKind, text, time: Date.now() });
   notify({ ownerId: letterTarget, type: 'letter' });
   closeModals(); toast('Maktub yuborildi 💌');
 }
@@ -521,8 +523,9 @@ async function lettersView() {
   const list = Object.entries(L || {}).sort((a, b) => b[1].time - a[1].time);
   if (!list.length) { box.innerHTML = `<div class="card glass center"><p>Hozircha maktub yo'q.</p><p class="mut">Archangizni ulashing, do'stlaringiz yozadi!</p><button class="btn gold" data-act="share">Ulashish</button></div>`; return; }
   box.innerHTML = list.map(([k, l]) => {
-    const n = Object.keys(l.opened || {}).length, hidden = l.anon && n < 2 && !l.revealed;
-    return `<div class="glass letter"><div class="letter-head">${hidden ? '<span class="av">?</span>' : avEl(l, 38)}<b>${hidden ? 'Anonim muallif 🔒' : esc(l.name) + (l.anon ? ' (anonim edi)' : '')}</b></div><p>${esc(l.text)}</p>${hidden ? `<div class="mut">Muallifni ochish: ${n}/2 do'st archangizga kirdi</div><button class="btn" data-unlock="${esc(k)}">🔓 2 ta do'stga ulashish</button>` : ''}</div>`;
+    const n = Object.keys(l.opened || {}).length, hidden = l.anon && n < VIRAL_NEED && !l.revealed;
+    const tag = l.kind === 'wish' ? '<span class="badge">💭 Sirli tilak</span>' : '';
+    return `<div class="glass letter"><div class="letter-head">${hidden ? `<span class="blurwrap">${avEl(l, 38)}</span>` : avEl(l, 38)}<b class="${hidden ? 'blur-name' : ''}">${esc(l.name || '—')}${!hidden && l.anon ? ' (anonim edi)' : ''}</b>${hidden ? '<span class="lock">🔒</span>' : ''}${tag}</div><p>${esc(l.text)}</p>${hidden ? `<div class="mut">🔓 Muallifni ochish: <b>${n}/${VIRAL_NEED}</b> yangi do'st kirdi</div><div class="bar"><i style="width:${Math.min(100, n / VIRAL_NEED * 100)}%"></i></div><button class="btn gold" data-unlock="${esc(k)}">🔓 ${VIRAL_NEED} ta do'stga ulashib ochish</button>` : ''}</div>`;
   }).join('');
 }
 
@@ -693,7 +696,7 @@ async function makeCard(kind) {
     x.fillStyle = P.acc; x.font = '800 96px sans-serif'; x.fillText('Mening Archam', 540, 300);
     x.fillStyle = '#fff'; x.font = '600 56px sans-serif'; x.fillText(me.name.slice(0, 24), 540, 395);
     drawTreeShape(x, P, th);
-    bottomTexts(x, P, 'Meni qanchalik taniysan?', "Archamga kir va sinab ko'r");
+    viralBottom(x, P);
   }
   return new Promise(r => c.toBlob(r, 'image/png'));
 }
@@ -719,7 +722,7 @@ async function shareToTelegramStory(kind) {
     try { await fetch(url, { method: 'HEAD' }); } catch (e2) {}
   }
   tg.shareToStory(url, {
-    text: kind === 'passport' ? "Mening Qalb Pasportim 🪪 Seniki qanday?" : "Mening Archam 🎄 Meni qanchalik taniysan?",
+    text: kind === 'passport' ? "Mening Qalb Pasportim 🪪 Seniki qanday?" : "Mening archamda o'z joyingni egalla! Kim meni eng yaxshi biladi? 👀🎄",
     widget_link: { url: link('ref_' + me.id), name: "🎄 Archamga kirish" }
   });
 }
@@ -752,7 +755,7 @@ async function shareToInstagramStory(kind) {
 }
 
 /* ---------- Tugmalarni ulash ---------- */
-const SHARE_TXT = "Archamga kir — meni qanchalik taniysan? 🎄";
+const SHARE_TXT = "Mening archamda o'z joyingni egalla! Kim meni eng yaxshi biladi? 👀🎄";
 function bind() {
   $$('.nav button').forEach(b => b.onclick = () => {
     const t = b.dataset.go;
@@ -1334,8 +1337,92 @@ function nextgenInit() {
   setInterval(maybeSpawnStar, 15000);
 }
 
+/* =====================================================
+   VIRAL MEXANIZMLAR
+   1) Sirli maktub qopqoni (3 do'st)   2) Tepa o'rin uchun kurash
+   3) Guruhga tashlash bonusi          4) «Navbat senda» story matni
+   ===================================================== */
+const VIRAL_NEED = 3;        // sirli maktubni ochish uchun kerak yangi do'stlar soni
+const VIRAL_NEW_HOURS = 48;  // «yangi odam» = akkaunti shu soatdan yosh (0 = har kim sanaladi)
+let ltKind = 'letter';
+
+/* ---------- 1) Sirli maktub qopqoni ---------- */
+// Do'st referal havola orqali kirganda ishga tushadi (init ichidan chaqiriladi)
+async function viralLanding(ref, unlock) {
+  try {
+    if (!ref || ref === me.id || ref === '0') return;
+    const fresh = VIRAL_NEW_HOURS === 0 || Date.now() - (meData.createdAt || 0) < VIRAL_NEW_HOURS * 3600e3;
+    if (fresh && !meData.invitedBy) D.u('users/' + me.id, { invitedBy: ref });
+    if (!unlock || !fresh) return;
+    const key = `letters/${ref}/${unlock}/opened/${me.id}`;
+    if (await D.g(key)) return;                       // bu odam allaqachon sanalgan
+    await D.p(key, true);
+    const all = await D.g(`letters/${ref}/${unlock}/opened`);
+    if (Object.keys(all || {}).length === VIRAL_NEED) notify({ ownerId: ref, type: 'unlock' });
+  } catch (e) {}
+}
+function setKind(k) {
+  ltKind = k;
+  $$('.kind').forEach(b => b.classList.toggle('on', b.dataset.kind === k));
+}
+const _writeLetter = writeLetter;
+writeLetter = function (oid) { setKind('letter'); _writeLetter(oid); };
+
+/* ---------- 2) Tepa o'rin uchun kurash ---------- */
+async function leaderOf(oid) {
+  try {
+    const vs = (await D.g('visits/' + oid)) || {};
+    const r = Object.entries(vs).sort((a, b) => (b[1].score || 0) - (a[1].score || 0) || (a[1].time || 0) - (b[1].time || 0))[0];
+    return r ? r[0] : '';
+  } catch (e) { return ''; }
+}
+function topCheck(oid, prevLeader) {
+  if (!prevLeader || prevLeader === me.id) return;
+  fetch('/api/top-check', {
+    method: 'POST', keepalive: true,
+    headers: { 'Content-Type': 'application/json', 'X-Init-Data': tg ? tg.initData : '' },
+    body: JSON.stringify({ tree: oid, prev: prevLeader })
+  }).catch(() => {});
+}
+
+/* ---------- 3) Guruhga tashlash bonusi ---------- */
+function shareToGroup() {
+  if (tg && typeof tg.switchInlineQuery === 'function') {
+    try {
+      tg.switchInlineQuery('archa', ['groups', 'supergroups']);
+      toast("Guruhni tanlab yuboring: +100 ball va +25 ⭐ olasiz", true);
+      return;
+    } catch (e) {}
+  }
+  shareLink(link('ref_' + me.id), SHARE_TXT);   // zaxira yo'l (bonussiz)
+}
+
+/* ---------- 4) «Navbat senda» story pastki qismi ---------- */
+function viralBottom(x, P) {
+  x.textAlign = 'center';
+  const g = x.createLinearGradient(190, 0, 890, 0);
+  g.addColorStop(0, P.acc); g.addColorStop(1, P.tree[1]);
+  x.fillStyle = g; x.shadowColor = P.glow; x.shadowBlur = 30;
+  rr(x, 190, 1692, 700, 74, 37); x.fill(); x.shadowBlur = 0;
+  x.fillStyle = '#1a0a2e'; x.font = '800 38px sans-serif'; x.fillText('👆 ARCHAGA KIRISH', 540, 1741);
+  x.fillStyle = '#fff'; x.font = '800 46px sans-serif'; x.fillText("Mening archamda o'z joyingni egalla!", 540, 1830);
+  x.fillStyle = P.acc; x.font = '700 44px sans-serif'; x.fillText('Kim meni eng yaxshi biladi? 👀🎄', 540, 1892);
+}
+
+function bindViral() {
+  $('#btnShareFriends').onclick = shareToGroup;
+  $$('.kind').forEach(b => b.onclick = () => setKind(b.dataset.kind));
+}
+function viralInit() {
+  // guruh bonusi yoki boshqa joydan yulduz qo'shilsa, hisob jonli yangilanadi
+  watch('meStars', 'users/' + me.id + '/stars', async () => { await refreshMe(); setStarsUI(); });
+  // do'stlar havolaga kirganda maktublardagi hisoblagich (1/3, 2/3, 3/3) jonli yangilanadi
+  watch('ltw', 'letters/' + me.id, () => { if (isActive('letters')) lettersView(); });
+}
+
 bind();
 bindAdmin();
 bindNextgen();
+bindViral();
 setTheme(getTheme());
-init().then(afterInit).then(nextgenInit);
+init().then(afterInit).then(nextgenInit).then(viralInit);
