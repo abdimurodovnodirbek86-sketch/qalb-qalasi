@@ -359,3 +359,12 @@ body[data-theme="night"] .tc-night::after,body[data-theme="sakura"] .tc-sakura::
 .shop-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .theme-card.locked{opacity:.8}
 .theme-card.locked::after{content:attr(data-price);position:absolute;right:12px;top:50%;transform:translateY(-50%);font-weight:800;color:var(--acc);font-size:13px}
+
+/* ===== VIRAL ===== */
+.blurwrap{display:inline-flex;filter:blur(5px);pointer-events:none}
+.blur-name{filter:blur(6px);user-select:none;-webkit-user-select:none}
+.lock{font-size:18px}
+.letter-head{flex-wrap:wrap}
+.kind-row{display:flex;gap:8px;margin:6px 0}
+.kind{flex:1;padding:10px;border-radius:14px;font:inherit;font-weight:800;font-size:14px;color:var(--txt);background:var(--glass);border:2px solid var(--glass-b)}
+.kind.on{border-color:var(--acc);background:rgba(255,211,107,.18)}
