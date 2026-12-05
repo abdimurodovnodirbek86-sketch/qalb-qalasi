@@ -49,14 +49,15 @@ bot.start(async ctx => {
     q = '?ref=' + pl.slice(4);
     text = "💫 Do'stingiz sizni o'z qal'asiga taklif qildi!\n\nQal'aga kirib, uni qanchalik taniysiz — sinab ko'ring 👇";
   } else if (pl.startsWith('u_')) {
-    const [, owner, letter] = pl.split('_');
+    const rest = pl.slice(2), cut = rest.indexOf('_');
+    const owner = rest.slice(0, cut), letter = rest.slice(cut + 1);
     q = `?ref=${owner}&unlock=${letter}`;
     text = "💌 Do'stingiz sizni qal'asiga taklif qildi. Kirib ko'ring 👇";
   }
   await ctx.reply(text, { parse_mode: 'HTML', ...openBtn("🏰 Qal'amga kirish", q) });
 });
 
-bot.help(ctx => ctx.reply("🏰 Qalb Qal'asi\n\n/start — ilovani ochish\n/qala — guruhda viktorina o'ynash"));
+bot.help(ctx => ctx.reply("🏰 Qalb Qal'asi\n\n/start — ilovani ochish\n/qala — guruhda viktorina\n/archa — guruhda Archa viktorinasi"));
 
 const QUIZ = [
   ["Qaysi fasl odatda eng uzun tunga ega?", ["Qish", "Yoz", "Bahor", "Kuz"], 0],
@@ -104,6 +105,7 @@ app.post('/api/notify', async (req, res) => {
     else if (type === 'letter') text = `💌 Sizga yangi <b>Qalb Maktubi</b> keldi! Ilovada o'qing.`;
     else if (type === 'light') text = `✨ <b>${name}</b> qal'angizga Nur yoqdi!`;
     else if (type === 'fx') text = `${({ fireworks: '🎆', snow: '❄️', hearts: '❤️' })[(req.body || {}).fx] || '🎉'} <b>${name}</b> sizning archangizga effekt yubordi!`;
+    else if (type === 'unlock') text = `🔓 <b>3 do'stingiz</b> havolangiz orqali kirdi: anonim maktub muallifi ochildi! Maktublar bo'limiga kiring.`;
     else return res.json({ ok: false });
     await bot.telegram.sendMessage(ownerId, text, { parse_mode: 'HTML', ...openBtn("🏰 Qal'amni ochish") });
     res.json({ ok: true });
@@ -143,8 +145,8 @@ ${castle}
 <g font-family="DejaVu Sans, Arial, sans-serif" text-anchor="middle">
 <text x="540" y="330" font-size="96" font-weight="700" fill="#ffd36b">Mening Archam</text>
 <text x="540" y="430" font-size="60" fill="#ffffff">${name}</text>
-<text x="540" y="1760" font-size="46" fill="#ffffff">Meni qanchalik taniysan?</text>
-<text x="540" y="1840" font-size="40" fill="#ffd36b">Archamga kir va sinab ko'r</text>
+<text x="540" y="1760" font-size="46" fill="#ffffff">Mening archamda o'z joyingni egalla!</text>
+<text x="540" y="1840" font-size="40" fill="#ffd36b">Kim meni eng yaxshi biladi?</text>
 </g></svg>`;
     const png = await sharp(Buffer.from(svg)).png().toBuffer();
     res.set('Content-Type', 'image/png').set('Cache-Control', 'public, max-age=300').send(png);
@@ -295,6 +297,119 @@ app.post('/api/report', async (req, res) => {
     await bot.telegram.sendMessage(ADMIN_ID, text, { parse_mode: 'HTML', disable_web_page_preview: true });
     res.json({ ok: true });
   } catch (e) { res.json({ ok: false }); }
+});
+
+/* ===== VIRAL MEXANIZMLAR (server) ===== */
+const todayTk = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
+
+// 2) Tepa o'rin uchun kurash: yangi yetakchi eski yetakchini tushirsa, bot xabar yuboradi
+const dethroneSeen = new Map();
+app.post('/api/top-check', async (req, res) => {
+  try {
+    const user = checkInit(req.get('X-Init-Data') || '');
+    const tree = cleanId(req.body.tree), prev = cleanId(req.body.prev);
+    if (!user || !tree || !prev) return res.json({ ok: false });
+    const meId = String(user.id);
+    if (prev === meId || prev === tree) return res.json({ ok: false });
+    const visits = (await db('GET', 'visits/' + tree)) || {};
+    const ranked = Object.entries(visits).sort((a, b) => (b[1].score || 0) - (a[1].score || 0) || (a[1].time || 0) - (b[1].time || 0));
+    if (!ranked.length || ranked[0][0] !== meId) return res.json({ ok: false });   // men 1-o'rinda emasman
+    const pv = visits[prev];
+    if (!pv || (ranked[0][1].score || 0) <= (pv.score || 0)) return res.json({ ok: false });
+    const key = tree + '|' + prev;
+    if (Date.now() - (dethroneSeen.get(key) || 0) < 10 * 60e3) return res.json({ ok: false });
+    dethroneSeen.set(key, Date.now());
+    if (dethroneSeen.size > 500) dethroneSeen.delete(dethroneSeen.keys().next().value);
+    const owner = (await db('GET', 'users/' + tree)) || {};
+    const name = [user.first_name, user.last_name].filter(Boolean).join(' ') || 'Kimdir';
+    await bot.telegram.sendMessage(
+      prev,
+      `⚠️ <b>Diqqat!</b> <b>${esc(name)}</b> sizni <b>${esc(owner.name || "do'stingiz")}</b>ning archasida 1-o'rindan tushirib yubordi!\n\nO'rningizni qaytarib olish va o'z archangizni bezash uchun kiring 👇`,
+      { parse_mode: 'HTML', ...openBtn('🎄 Archaga kirish', '?ref=' + tree) }
+    );
+    res.json({ ok: true });
+  } catch (e) { res.json({ ok: false }); }
+});
+
+// 3a) Guruhga tashlash bonusi: inline rejim orqali guruhga yuborilganini bot tasdiqlaydi
+bot.on('inline_query', async ctx => {
+  try {
+    const uid = ctx.from.id;
+    await ctx.answerInlineQuery([{
+      type: 'article',
+      id: `share_${uid}_${Date.now()}`,
+      title: '🎄 Mening Qalb Archam',
+      description: "Guruhga yuboring: do'stlaringiz o'z joyini egallasin",
+      input_message_content: {
+        message_text: "🎄 <b>Mening Qalb Archam</b>\n\nMening archamda o'z joyingni egalla! Kim meni eng yaxshi biladi? 👀",
+        parse_mode: 'HTML'
+      },
+      reply_markup: { inline_keyboard: [[{ text: '🎄 Archamga kirish', url: `https://t.me/${BOT_USER}?start=ref_${uid}` }]] }
+    }], { cache_time: 0, is_personal: true });
+  } catch (e) {}
+});
+bot.on('chosen_inline_result', async ctx => {
+  try {
+    const r = ctx.chosenInlineResult;
+    if (!String(r.result_id).startsWith('share_')) return;
+    const id = String(r.from.id), u = await db('GET', 'users/' + id);
+    if (!u) return;
+    const today = todayTk();
+    if (u.lastShareBonus === today) return;                 // kuniga 1 marta
+    await db('PATCH', 'users/' + id, {
+      lastShareBonus: today,
+      bonus: (u.bonus || 0) + 100, power: (u.power || 0) + 100,
+      stars: (u.stars || 0) + 25, goldStars: (u.goldStars || 0) + 1
+    });
+    await bot.telegram.sendMessage(id, "🌟 <b>Rahmat!</b> Archangizni guruhga ulashdingiz:\n+100 reyting bali va +25 ⭐ Oltin Yulduz hisobingizga qo'shildi!", { parse_mode: 'HTML', ...openBtn('🎄 Archamni ochish') });
+  } catch (e) {}
+});
+
+// 3b) Guruhda /archa viktorinasi: g'olib e'lon qilinadi va viral tugma chiqadi
+const archaGames = new Map(), pollToChat = new Map();
+bot.command('archa', async ctx => {
+  if (ctx.chat.type === 'private') return ctx.reply("Bu o'yin guruhlarda ishlaydi. Meni guruhga qo'shing va /archa deb yozing 🎄");
+  const chatId = ctx.chat.id;
+  if (archaGames.has(chatId)) return ctx.reply("O'yin allaqachon davom etmoqda 🎄");
+  const qs = [...QUIZ].sort(() => Math.random() - 0.5).slice(0, 3);
+  const g = { scores: new Map(), polls: new Map() };
+  archaGames.set(chatId, g);
+  await ctx.reply("🎄 <b>Archa viktorinasi</b> boshlandi!\n3 ta savol, har biriga 15 soniya. Eng ko'p to'g'ri topgan g'olib bo'ladi!", { parse_mode: 'HTML' });
+  runArcha(chatId, g, qs).catch(() => archaGames.delete(chatId));   // fonda ishlaydi
+});
+async function runArcha(chatId, g, qs) {
+  for (let i = 0; i < qs.length; i++) {
+    const [q, opts, ans] = qs[i];
+    const m = await bot.telegram.sendPoll(chatId, `🎄 ${i + 1}/${qs.length} · ${q}`, opts.map(o => ({ text: o })), {
+      type: 'quiz', correct_option_id: ans, is_anonymous: false, open_period: 15
+    });
+    g.polls.set(m.poll.id, ans); pollToChat.set(m.poll.id, chatId);
+    await sleep(16500);
+  }
+  const list = [...g.scores.values()].sort((a, b) => b.n - a.n);
+  let text;
+  if (!list.length || list[0].n === 0) text = "🎄 Viktorina tugadi. Bu safar hech kim to'g'ri topa olmadi!";
+  else {
+    const medals = ['🥇', '🥈', '🥉'];
+    text = `🏆 <b>Archa viktorinasi g'olibi:</b> ${esc(list[0].name)} — ${list[0].n}/${qs.length} ✅\n\n` +
+      list.filter(p => p.n > 0).slice(0, 3).map((p, i) => `${medals[i]} ${esc(p.name)} — ${p.n}/${qs.length}`).join('\n');
+  }
+  await bot.telegram.sendMessage(chatId, text, {
+    parse_mode: 'HTML',
+    ...Markup.inlineKeyboard([Markup.button.url("🎄 O'z shaxsiy archangni yarat va do'stlaring senga nima deb yozishini bilib ol!", `https://t.me/${BOT_USER}?start=new`)])
+  });
+  for (const pid of g.polls.keys()) pollToChat.delete(pid);
+  archaGames.delete(chatId);
+}
+bot.on('poll_answer', ctx => {
+  try {
+    const a = ctx.pollAnswer, chatId = pollToChat.get(a.poll_id), g = chatId && archaGames.get(chatId);
+    if (!g) return;
+    const key = String(a.user.id);
+    const p = g.scores.get(key) || { n: 0, name: [a.user.first_name, a.user.last_name].filter(Boolean).join(' ') || 'Ishtirokchi' };
+    if (a.option_ids && a.option_ids[0] === g.polls.get(a.poll_id)) p.n++;
+    g.scores.set(key, p);
+  } catch (e) {}
 });
 
 /* ===== UXLAB QOLMASLIK (keep-alive) ===== */
