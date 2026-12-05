@@ -298,6 +298,7 @@ async function init() {
 
     if (ref && ref !== me.id && ref !== '0') await openTree(ref); else await openTree(me.id);
   } catch (e) {
+    reportError(e, 'init');
     $('#errText').textContent = (e && e.message ? e.message : 'Noma\'lum xato') + ' · baza: ' + (cfg.db || "BO'SH");
     show('error');
   }
@@ -802,6 +803,154 @@ function bind() {
   };
 }
 
+/* ===== ADMIN + BUG TRACKER (client) ===== */
+const OS = (() => {
+  const u = navigator.userAgent;
+  return /iPhone|iPad|iPod/i.test(u) ? 'iOS' : /Android/i.test(u) ? 'Android' : /Windows/i.test(u) ? 'Windows' : /Mac/i.test(u) ? 'macOS' : /Linux/i.test(u) ? 'Linux' : "noma'lum";
+})();
+const apiX = async (path, method = 'GET', body) => {
+  const r = await fetch(path, {
+    method,
+    headers: { 'Content-Type': 'application/json', 'X-Init-Data': tg ? tg.initData : '' },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  return r.json();
+};
+const curScreen = () => ((([...$$('.screen')].find(s => s.classList.contains('active'))) || {}).id || '').replace('screen-', '');
+
+/* --- Bug tracker --- */
+let _errCount = 0;
+const _errSeen = new Set();
+function fnFromStack(stack) {
+  for (const l of String(stack || '').split('\n')) {
+    if (!/app\.js/.test(l)) continue;
+    const m = l.match(/at\s+(?:async\s+)?([^\s(]+)\s+\(/) || l.match(/^\s*([^@\s]+)@/);
+    if (m && m[1] && !/^(Object|Promise|eval|Array|HTMLElement|HTMLButtonElement)/.test(m[1])) return m[1];
+  }
+  return "noma'lum";
+}
+function sendReport(payload) {
+  try {
+    return fetch('/api/report', {
+      method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        initData: tg ? tg.initData : '',
+        platform: `${tg && tg.platform ? tg.platform : 'web'}/${OS}`,
+        tgVersion: tg ? tg.version : '',
+        screen: curScreen(), theme: document.body.dataset.theme,
+        ...payload
+      })
+    });
+  } catch (e) {}
+}
+function reportError(err, fn, src, line, col) {
+  try {
+    const msg = err && err.message ? err.message : String(err);
+    if (_errCount >= 5 || _errSeen.has(msg.slice(0, 80))) return;
+    _errSeen.add(msg.slice(0, 80)); _errCount++;
+    const stack = (err && err.stack) || '';
+    sendReport({ type: 'error', msg, stack, fn: fn || fnFromStack(stack), src: src || '', line: line || '', col: col || '' });
+  } catch (e) {}
+}
+window.onerror = (msg, src, line, col, err) => {
+  if (/^Script error/i.test(String(msg)) && !err) return false;
+  reportError(err || new Error(String(msg)), null, String(src || '').split('/').pop(), line, col);
+  return false;
+};
+window.addEventListener('unhandledrejection', e => {
+  const r = e.reason;
+  reportError(r instanceof Error ? r : new Error(typeof r === 'string' ? r : JSON.stringify(r)));
+});
+
+/* --- Foydalanuvchi shikoyati --- */
+function openReport() { $('#rpText').value = ''; openModal('m-report'); }
+async function sendUserReport() {
+  const t = $('#rpText').value.trim();
+  if (t.length < 5) return toast('Muammoni batafsilroq yozing');
+  await sendReport({ type: 'user', msg: t });
+  closeModals();
+  toast("Rahmat! Xabaringiz adminga yuborildi 🙏");
+}
+
+/* --- Admin --- */
+async function afterInit() {
+  try {
+    const r = await apiX('/api/me');
+    if (r.banned) return blockBanned();
+    if (r.admin) $$('.js-admin').forEach(b => { b.hidden = false; });
+  } catch (e) {}
+}
+function blockBanned() {
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;inset:0;z-index:999;background:#0b1030;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px';
+  d.innerHTML = '<div style="font-size:64px">🚫</div><h2>Kirish cheklangan</h2><p style="opacity:.7">Qoidabuzarlik tufayli akkauntingiz bloklangan.</p>';
+  document.body.appendChild(d);
+}
+const seenFmt = t => {
+  if (!t) return 'kirmagan';
+  const m = Math.round((Date.now() - t) / 60000);
+  return m < 2 ? 'hozir' : m < 60 ? m + ' daq oldin' : m < 1440 ? Math.round(m / 60) + ' soat oldin' : Math.round(m / 1440) + ' kun oldin';
+};
+async function adminView() {
+  show('admin');
+  $('#admSearch').value = '';
+  loadAdminStats();
+  loadAdminUsers('');
+}
+async function loadAdminStats() {
+  try {
+    const s = await apiX('/api/admin/stats');
+    $('#admUsers').textContent = s.users; $('#admToday').textContent = s.today;
+    $('#admTests').textContent = s.tests; $('#admBanned').textContent = s.banned;
+  } catch (e) { toast('Statistika yuklanmadi'); }
+}
+async function loadAdminUsers(q) {
+  const box = $('#admList');
+  try {
+    const r = await apiX('/api/admin/users?q=' + encodeURIComponent(q));
+    $('#admCount').textContent = `${r.total} ta natija${r.total > 50 ? ' (50 tasi ko\'rsatilgan)' : ''}`;
+    box.innerHTML = r.list.map(u => `<div class="glass urow" data-id="${esc(u.id)}">
+      <div class="urow-top">${avEl({ name: u.name }, 38)}<div class="urow-id"><b>${esc(u.name || '—')}</b><span class="mut">${u.username ? '@' + esc(u.username) + ' · ' : ''}${esc(u.id)} · 🔥${u.streak} · ${seenFmt(u.lastSeen)}</span></div>${u.banned ? '<span class="badge ban">BAN</span>' : ''}</div>
+      <div class="urow-act"><input type="number" class="adm-pow" value="${u.power}" inputmode="numeric"><button class="mini" data-a="power">💾 Ball</button><button class="mini ${u.banned ? 'ok' : 'danger'}" data-a="ban" data-b="${u.banned ? 0 : 1}">${u.banned ? '✅ Ochish' : '🚫 Ban'}</button></div></div>`).join('') || '<p class="mut center">Hech kim topilmadi.</p>';
+  } catch (e) { box.innerHTML = '<p class="mut center">Yuklanmadi: ' + esc(e.message) + '</p>'; }
+}
+async function sendBroadcast() {
+  const btn = $('#bcSend'), t = $('#bcText').value.trim();
+  if (!t) return toast("Xabar bo'sh");
+  if (btn.dataset.sure !== '1') { btn.dataset.sure = '1'; btn.textContent = 'Ishonchingiz komilmi? Yana bosing'; setTimeout(() => { btn.dataset.sure = ''; btn.textContent = '📣 Hammaga yuborish'; }, 4000); return; }
+  btn.dataset.sure = ''; btn.textContent = 'Yuborilmoqda…';
+  try {
+    const r = await apiX('/api/admin/broadcast', 'POST', { text: t });
+    if (r.error) toast(r.error); else { toast(`📣 ${r.started} kishiga yuborilmoqda. Tugagach hisobot keladi`, true); closeModals(); }
+  } catch (e) { toast('Xato: ' + e.message); }
+  btn.textContent = '📣 Hammaga yuborish';
+}
+function bindAdmin() {
+  $$('.js-report').forEach(b => b.onclick = openReport);
+  $('#rpSend').onclick = sendUserReport;
+  $$('.js-admin').forEach(b => b.onclick = adminView);
+  $('#admBack').onclick = () => openTree(me.id);
+  $('#admBroadcast').onclick = () => { $('#bcText').value = ''; openModal('m-broadcast'); };
+  $('#bcSend').onclick = sendBroadcast;
+  let st;
+  $('#admSearch').oninput = e => { clearTimeout(st); st = setTimeout(() => loadAdminUsers(e.target.value.trim()), 350); };
+  $('#admList').onclick = async e => {
+    const b = e.target.closest('.mini'); if (!b) return;
+    const row = b.closest('.urow'), id = row.dataset.id;
+    try {
+      if (b.dataset.a === 'power') {
+        await apiX('/api/admin/power', 'POST', { id, power: row.querySelector('.adm-pow').value });
+        toast('Ball saqlandi ✅');
+      } else {
+        await apiX('/api/admin/ban', 'POST', { id, ban: b.dataset.b === '1' });
+        toast(b.dataset.b === '1' ? '🚫 Bloklandi' : '✅ Blok olindi');
+        loadAdminUsers($('#admSearch').value.trim()); loadAdminStats();
+      }
+    } catch (err) { toast('Xato: ' + err.message); }
+  };
+}
+
 bind();
+bindAdmin();
 setTheme(getTheme());
-init();
+init().then(afterInit);
