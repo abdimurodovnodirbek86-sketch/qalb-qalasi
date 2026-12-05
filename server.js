@@ -150,6 +150,23 @@ ${castle}
   } catch (e) { res.status(500).send('xato'); }
 });
 
+/* ---- Story rasmini vaqtincha saqlash (Telegram Story uchun ochiq URL) ---- */
+const stories = new Map();
+app.post('/api/story', express.raw({ type: 'application/octet-stream', limit: '6mb' }), (req, res) => {
+  const user = checkInit(req.get('X-Init-Data') || '');
+  if (!user || !Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({});
+  const id = crypto.randomBytes(8).toString('hex');
+  stories.set(id, req.body);
+  if (stories.size > 200) stories.delete(stories.keys().next().value);
+  setTimeout(() => stories.delete(id), 15 * 60 * 1000);
+  res.json({ url: `${APP_URL}/s/${id}.png` });
+});
+app.get('/s/:id.png', (req, res) => {
+  const b = stories.get(req.params.id);
+  if (!b) return res.status(404).end();
+  res.set('Content-Type', 'image/png').set('Cache-Control', 'public, max-age=600').send(b);
+});
+
 app.listen(PORT, async () => {
   try {
     const me = await bot.telegram.getMe();
