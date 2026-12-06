@@ -16,8 +16,11 @@ let BOT_USER = '';
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+const SECRET = process.env.FIREBASE_SECRET || '';
+const AUTHQ = SECRET ? '?auth=' + encodeURIComponent(SECRET) : '';
+const AUTHQ2 = SECRET ? '&auth=' + encodeURIComponent(SECRET) : '';
 async function db(method, p, body) {
-  const r = await fetch(`${DB}/${p}.json`, {
+  const r = await fetch(`${DB}/${p}.json${AUTHQ}`, {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body)
@@ -182,7 +185,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 app.get('/api/me', async (req, res) => {
   const id = uidOf(req);
   if (!id) return res.json({ admin: false, banned: false });
-  try { await db('PATCH', 'users/' + id, { lastSeen: Date.now() }); } catch (e) {}
+  try {
+    await db('PATCH', 'users/' + id, { lastSeen: Date.now() });
+    const tu = checkInit(req.get('X-Init-Data') || '');
+    await db('PATCH', 'private/' + id, { username: (tu && tu.username) || '' });   // @username faqat private'da
+    await db('DELETE', 'users/' + id + '/username');
+  } catch (e) {}
   let banned = false;
   try { banned = (await db('GET', 'banned/' + id)) === true; } catch (e) {}
   res.json({ admin: id === ADMIN_ID, banned });
@@ -207,9 +215,9 @@ app.get('/api/admin/stats', adminOnly, async (req, res) => {
 app.get('/api/admin/users', adminOnly, async (req, res) => {
   try {
     const q = String(req.query.q || '').toLowerCase().trim();
-    const [users, banned] = await Promise.all([db('GET', 'users'), db('GET', 'banned')]);
+    const [users, banned, priv] = await Promise.all([db('GET', 'users'), db('GET', 'banned'), db('GET', 'private')]);
     let list = Object.entries(users || {}).map(([id, u]) => ({
-      id, name: u.name || '', username: u.username || '', power: u.power || 0,
+      id, name: u.name || '', username: ((priv || {})[id] || {}).username || u.username || '', power: u.power || 0,
       streak: u.streak || 0, lastSeen: u.lastSeen || 0, banned: !!(banned && banned[id])
     }));
     if (q) list = list.filter(u => u.id.includes(q) || u.name.toLowerCase().includes(q) || u.username.toLowerCase().includes(q));
@@ -249,7 +257,7 @@ app.post('/api/admin/broadcast', adminOnly, async (req, res) => {
   if (bcBusy) return res.status(429).json({ error: "oldingi xabar hali yuborilmoqda" });
   try {
     const [users, banned] = await Promise.all([
-      fetch(`${DB}/users.json?shallow=true`).then(r => r.json()),
+      fetch(`${DB}/users.json?shallow=true${AUTHQ2}`).then(r => r.json()),
       db('GET', 'banned')
     ]);
     const ids = Object.keys(users || {}).filter(id => /^\d+$/.test(id) && !(banned && banned[id]));
@@ -327,6 +335,7 @@ app.post('/api/top-check', async (req, res) => {
       `⚠️ <b>Diqqat!</b> <b>${esc(name)}</b> sizni <b>${esc(owner.name || "do'stingiz")}</b>ning archasida 1-o'rindan tushirib yubordi!\n\nO'rningizni qaytarib olish va o'z archangizni bezash uchun kiring 👇`,
       { parse_mode: 'HTML', ...openBtn('🎄 Archaga kirish', '?ref=' + tree) }
     );
+    logAct(`🏆 ${name.split(' ')[0]} ${String(owner.name || '').split(' ')[0]}ning archasida 1-o'rinni egalladi!`);
     res.json({ ok: true });
   } catch (e) { res.json({ ok: false }); }
 });
@@ -411,6 +420,343 @@ bot.on('poll_answer', ctx => {
     g.scores.set(key, p);
   } catch (e) {}
 });
+
+/* ===== RETENTION (server): muzlatish/eritish + jonli lenta ===== */
+function logAct(text) { db('POST', 'activity', { text: String(text).slice(0, 120), time: Date.now() }).catch(() => {}); }
+
+app.post('/api/freeze', async (req, res) => {
+  try {
+    const user = checkInit(req.get('X-Init-Data') || '');
+    const tree = cleanId((req.body || {}).tree);
+    if (!user || !tree || String(user.id) === tree) return res.json({ ok: false, error: "Noto'g'ri so'rov" });
+    const id = String(user.id);
+    const [me, owner, cur] = await Promise.all([db('GET', 'users/' + id), db('GET', 'users/' + tree), db('GET', 'frozen/' + tree)]);
+    if (!owner) return res.json({ ok: false, error: 'Archa topilmadi' });
+    const day = todayTk(), n = me && me.freezeDay === day ? (me.freezeN || 0) : 0;
+    if (n >= 3) return res.json({ ok: false, error: 'Bugungi 3 ta limit tugadi', left: 0 });
+    if (cur && cur.until > Date.now()) return res.json({ ok: false, error: 'Bu archa allaqachon muzlatilgan', left: 3 - n });
+    const name = [user.first_name, user.last_name].filter(Boolean).join(' ') || 'Kimdir';
+    await db('PUT', 'frozen/' + tree, { by: id, name, time: Date.now(), until: Date.now() + 24 * 3600e3 });
+    await db('PATCH', 'users/' + id, { freezeDay: day, freezeN: n + 1 });
+    bot.telegram.sendMessage(tree, `❄️ <b>${esc(name)}</b> sizning archangizni muzlatib qo'ydi! Eritish uchun kiring!`, { parse_mode: 'HTML', ...openBtn('🔥 Eritish uchun kirish') }).catch(() => {});
+    logAct(`❄️ ${name.split(' ')[0]} ${String(owner.name || '').split(' ')[0]}ning archasini muzlatdi`);
+    res.json({ ok: true, left: 2 - n });
+  } catch (e) { res.json({ ok: false, error: 'Xatolik yuz berdi' }); }
+});
+
+app.post('/api/thaw', async (req, res) => {
+  try {
+    const user = checkInit(req.get('X-Init-Data') || '');
+    if (!user) return res.json({ ok: false });
+    await db('PUT', 'frozen/' + String(user.id), null);
+    res.json({ ok: true });
+  } catch (e) { res.json({ ok: false }); }
+});
+
+// Lentani toza tutish: har soatda 2 kundan eski yozuvlar o'chiriladi
+setInterval(async () => {
+  try {
+    const r = await fetch(`${DB}/activity.json?orderBy=%22$key%22&limitToFirst=100${AUTHQ2}`);
+    const j = await r.json();
+    for (const [k, v] of Object.entries(j || {})) {
+      if (v && Date.now() - (v.time || 0) > 48 * 3600e3) await db('DELETE', 'activity/' + k);
+    }
+  } catch (e) {}
+}, 3600e3);
+
+/* ===== SOCIAL (server): anonim chat, niqob, radar, taxmin ===== */
+// Barcha chat ma'lumotlari faqat shu serverda (FIREBASE_SECRET orqali) o'qiladi/yoziladi.
+const QW = [
+  [[1, 1, 2], [0, 2, 1], [2, 0, 3], [1, 3, 1]], [[3, 0, 3], [0, 3, 1], [3, 1, 2], [1, 2, 0]],
+  [[1, 3, 0], [2, 0, 3], [1, 2, 2], [0, 2, 1]], [[2, 1, 3], [1, 0, 2], [1, 3, 1], [2, 2, 1]],
+  [[3, 1, 1], [2, 1, 2], [1, 0, 3], [2, 0, 3]], [[3, 0, 3], [0, 2, 0], [0, 3, 1], [2, 2, 2]],
+  [[2, 0, 3], [0, 1, 2], [2, 3, 1], [3, 0, 2]], [[1, 2, 1], [0, 1, 0], [1, 3, 2], [1, 0, 1]],
+  [[2, 0, 3], [1, 1, 0], [0, 3, 0], [1, 0, 2]], [[2, 0, 2], [1, 2, 3], [0, 1, 1], [1, 1, 3]]
+];
+const RADAR_MIN = 80;
+function compat(a, b) {
+  let s = 0, n = 0;
+  for (let q = 0; q < QW.length; q++) {
+    const x = QW[q][(a || [])[q]], y = QW[q][(b || [])[q]];
+    if (!x || !y) continue;
+    s += 1 - (Math.abs(x[0] - y[0]) + Math.abs(x[1] - y[1]) + Math.abs(x[2] - y[2])) / 9;
+    n++;
+  }
+  return n ? Math.round(s / n * 100) : 0;
+}
+const ALIAS_A = ['Sirli', 'Tungi', 'Oltin', 'Kumush', 'Jimjit', 'Yashirin', 'Shirin', 'Mehribon', 'Orzuvor', 'Sokin', 'Yorqin', "Mag'rur"];
+const ALIAS_N = [['Yulduz', '⭐'], ['Shamol', '🌙'], ['Bulut', '☁️'], ['Olov', '🔥'], ['Gul', '🌸'], ['Dengiz', '🌊'], ['Qush', '🕊️'], ['Oy', '🌕'], ["Yomg'ir", '🌧️'], ['Sehr', '✨'], ['Tun', '🌌'], ['Chiroq', '🏮']];
+const hashStr = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+function aliasFor(uid, cid, avoid) {
+  const h = hashStr(uid + cid);
+  let n = ALIAS_N[(h >> 3) % ALIAS_N.length];
+  let al = { name: `${ALIAS_A[h % ALIAS_A.length]} ${n[0]}`, emoji: n[1], hue: h % 360 };
+  if (avoid && avoid.name === al.name) { n = ALIAS_N[((h >> 3) + 1) % ALIAS_N.length]; al = { name: `${ALIAS_A[h % ALIAS_A.length]} ${n[0]}`, emoji: n[1], hue: h % 360 }; }
+  return al;
+}
+const pairKey = (a, b) => [a, b].sort().join('_');
+const cleanText = t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 400);
+const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+const wrap = fn => async (req, res) => { try { await fn(req, res); } catch (e) { if (!res.headersSent) res.json({ ok: false, error: 'Xatolik yuz berdi' }); } };
+const dbq = (p, qs) => fetch(`${DB}/${p}.json?${qs}${AUTHQ2}`).then(r => r.json());
+
+async function needAuth(req, res, next) {
+  try {
+    if (!SECRET) return res.status(503).json({ ok: false, error: "Server sozlanmagan: Render'ga FIREBASE_SECRET qo'shing" });
+    const u = checkInit(req.get('X-Init-Data') || '');
+    if (!u) return res.status(401).json({ ok: false, error: 'Telegram orqali kiring' });
+    req.uid = String(u.id); req.tg = u;
+    if ((await db('GET', 'banned/' + req.uid)) === true) return res.status(403).json({ ok: false, error: 'Akkaunt bloklangan' });
+    next();
+  } catch (e) { res.status(500).json({ ok: false, error: 'Xatolik' }); }
+}
+async function inviteCredits(uid, p) {
+  const j = await dbq('users', `orderBy=%22invitedBy%22&equalTo=%22${encodeURIComponent(uid)}%22`);
+  const n = j && !j.error ? Object.keys(j).length : 0;
+  return Math.max(0, n - ((p && p.invitesSpent) || 0));
+}
+async function loadChat(req, res) {
+  const cid = cleanId((req.body && req.body.id) || req.query.id);
+  const c = cid ? await db('GET', 'chats/' + cid) : null;
+  if (!c || (c.a !== req.uid && c.b !== req.uid)) { res.json({ ok: false, error: 'Chat topilmadi' }); return null; }
+  return { cid, c, peer: c.a === req.uid ? c.b : c.a };
+}
+async function peerInfo(c, uid) {
+  const pid = c.a === uid ? c.b : c.a;
+  if (!c.revealed && c.anon && c.anon[pid]) return { anon: true, name: c.anon[pid].name, emoji: c.anon[pid].emoji, hue: c.anon[pid].hue };
+  const u = (await db('GET', 'users/' + pid)) || {};
+  const o = { anon: false, name: u.name || 'Foydalanuvchi', photo: u.photo || '' };
+  if (c.revealed) o.username = ((await db('GET', 'private/' + pid)) || {}).username || '';
+  return o;
+}
+async function makeChat(kind, a, b, anonList, starter) {
+  const cid = (await db('POST', 'chats', { kind, a, b, starter, createdAt: Date.now() })).name;
+  const anon = {}; let prev = null;
+  for (const u of anonList) { anon[u] = aliasFor(u, cid, prev); prev = anon[u]; }
+  const now = Date.now();
+  await Promise.all([
+    db('PATCH', 'chats/' + cid, { anon }),
+    db('PUT', 'pairIdx/' + pairKey(a, b), cid),
+    db('PUT', `chatIdx/${a}/${cid}`, { ts: now, unread: 0 }),
+    db('PUT', `chatIdx/${b}/${cid}`, { ts: now, unread: 0 })
+  ]);
+  return cid;
+}
+async function pushChat(to, text, cid, btn) {
+  try { await bot.telegram.sendMessage(to, text, { parse_mode: 'HTML', ...openBtn(btn || '🎭 Chatni ochish', '?chat=' + cid) }); } catch (e) {}
+}
+async function blockedPair(a, b) {
+  const [x, y] = await Promise.all([db('GET', `blocks/${a}/${b}`), db('GET', `blocks/${b}/${a}`)]);
+  return !!(x || y);
+}
+
+/* --- profil sozlamalari va 18+ tasdiq --- */
+app.get('/api/social/me', needAuth, wrap(async (req, res) => {
+  const p = (await db('GET', 'private/' + req.uid)) || {};
+  res.json({ ok: true, adult: p.adult === true, guessable: p.guessable !== false, credits: await inviteCredits(req.uid, p) });
+}));
+app.post('/api/social/adult', needAuth, wrap(async (req, res) => {
+  await db('PATCH', 'private/' + req.uid, { adult: true, guessable: req.body.guessable !== false, username: req.tg.username || '' });
+  res.json({ ok: true });
+}));
+app.post('/api/social/settings', needAuth, wrap(async (req, res) => {
+  await db('PATCH', 'private/' + req.uid, { guessable: req.body.guessable !== false });
+  res.json({ ok: true });
+}));
+
+/* --- anonim chat boshlash (birovning archasidan) --- */
+app.post('/api/chat/start', needAuth, wrap(async (req, res) => {
+  const uid = req.uid, to = cleanId(req.body.to);
+  if (!to || to === uid) return res.json({ ok: false, error: "Noto'g'ri so'rov" });
+  const [priv, toU, toBan] = await Promise.all([db('GET', 'private/' + uid), db('GET', 'users/' + to), db('GET', 'banned/' + to)]);
+  if (!priv || priv.adult !== true) return res.json({ ok: false, error: 'adult_required' });
+  if (!toU || toBan === true || (await blockedPair(uid, to))) return res.json({ ok: false, error: "Bu foydalanuvchiga yozib bo'lmaydi" });
+  const ex = await db('GET', 'pairIdx/' + pairKey(uid, to));
+  if (ex) {
+    const c = await db('GET', 'chats/' + ex);
+    if (c && !c.closed) return res.json({ ok: true, id: ex });
+    return res.json({ ok: false, error: 'Chat yopilgan' });
+  }
+  if (limited('cstart' + uid, 15, 24 * 3600e3)) return res.json({ ok: false, error: 'Kunlik chat limiti tugadi' });
+  res.json({ ok: true, id: await makeChat('tree', uid, to, [uid], uid) });   // faqat yozuvchi anonim
+}));
+
+/* --- Ruhiy Egizak Radari --- */
+app.post('/api/radar', needAuth, wrap(async (req, res) => {
+  const uid = req.uid;
+  const priv = (await db('GET', 'private/' + uid)) || {};
+  if (priv.adult !== true) return res.json({ ok: false, error: 'adult_required' });
+  if (limited('radar' + uid, 6, 3600e3)) return res.json({ ok: false, error: "Soatiga 6 marta qidirish mumkin. Keyinroq urinib ko'ring" });
+  const [castles, privAll, banned, pairs] = await Promise.all([db('GET', 'castles'), db('GET', 'private'), db('GET', 'banned'), db('GET', 'pairIdx')]);
+  const mine = castles && castles[uid];
+  if (!mine || !mine.answers) return res.json({ ok: false, error: 'Avval savollarga javob bering' });
+  const scored = Object.entries(castles).filter(([id, c]) => id !== uid && c && c.answers &&
+    privAll && privAll[id] && privAll[id].adult === true && !(banned && banned[id]) && !(pairs && pairs[pairKey(uid, id)]))
+    .map(([id, c]) => ({ id, pct: compat(mine.answers, c.answers) })).sort((a, b) => b.pct - a.pct);
+  const good = shuffle(scored.filter(s => s.pct >= RADAR_MIN));
+  for (const s of good) {
+    if (await blockedPair(uid, s.id)) continue;
+    const cid = await makeChat('radar', uid, s.id, [uid, s.id], uid);   // ikkalasi ham anonim
+    return res.json({ ok: true, found: true, id: cid, pct: s.pct });
+  }
+  res.json({ ok: true, found: false, best: scored[0] ? scored[0].pct : 0, pool: scored.length });
+}));
+
+/* --- chat ro'yxati, o'qish, yozish --- */
+app.get('/api/chat/list', needAuth, wrap(async (req, res) => {
+  const uid = req.uid, idx = (await db('GET', 'chatIdx/' + uid)) || {};
+  const ids = Object.entries(idx).sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0)).slice(0, 40);
+  const items = (await Promise.all(ids.map(async ([cid, ix]) => {
+    const c = await db('GET', 'chats/' + cid);
+    if (!c || !(c.last || c.starter === uid || c.kind === 'radar')) return null;
+    return { id: cid, kind: c.kind, closed: !!c.closed, peer: await peerInfo(c, uid), unread: ix.unread || 0, last: c.last ? { t: c.last.t, mine: c.last.f === uid } : null };
+  }))).filter(Boolean);
+  res.json({ ok: true, chats: items, unreadTotal: items.reduce((n, c) => n + c.unread, 0) });
+}));
+app.get('/api/chat/unread', needAuth, wrap(async (req, res) => {
+  const idx = (await db('GET', 'chatIdx/' + req.uid)) || {};
+  res.json({ ok: true, unreadTotal: Object.values(idx).reduce((n, x) => n + (x.unread || 0), 0) });
+}));
+app.get('/api/chat/get', needAuth, wrap(async (req, res) => {
+  const ch = await loadChat(req, res); if (!ch) return;
+  const { cid, c, peer } = ch, uid = req.uid;
+  const after = String(req.query.after || '').replace(/[^\w-]/g, '');
+  const raw = await dbq('chatMsgs/' + cid, after ? `orderBy=%22$key%22&startAt=%22${after}%22&limitToFirst=100` : 'orderBy=%22$key%22&limitToLast=100');
+  const msgs = Object.entries(raw && !raw.error ? raw : {}).sort((x, y) => x[0] < y[0] ? -1 : 1).map(([k, m]) => ({ k, mine: m.f === uid, t: m.t, ts: m.ts }));
+  db('PATCH', `chatIdx/${uid}/${cid}`, { unread: 0 }).catch(() => {});
+  const mp = (await db('GET', 'private/' + peer)) || {}, g = c.guess && c.guess[uid];
+  let guessedPeer = null;
+  if (g && g.solved) { const pu = (await db('GET', 'users/' + peer)) || {}; guessedPeer = { name: pu.name || '', photo: pu.photo || '' }; }
+  res.json({
+    ok: true, msgs,
+    view: {
+      id: cid, kind: c.kind, closed: !!c.closed, revealed: !!c.revealed, peer: await peerInfo(c, uid),
+      me: { alias: c.anon && c.anon[uid] ? c.anon[uid] : null },
+      unmask: { me: !!(c.unmask && c.unmask[uid]), peer: !!(c.unmask && c.unmask[peer]) },
+      canGuess: !c.revealed && !c.closed && !!(c.anon && c.anon[peer]) && mp.guessable !== false && !(g && g.solved) && !(g && (g.tries || []).length >= 2),
+      guessedPeer
+    }
+  });
+}));
+app.post('/api/chat/send', needAuth, wrap(async (req, res) => {
+  const ch = await loadChat(req, res); if (!ch) return;
+  const { cid, c, peer } = ch, uid = req.uid, text = cleanText(req.body.text);
+  if (!text) return res.json({ ok: false, error: "Xabar bo'sh" });
+  if (c.closed) return res.json({ ok: false, error: 'Chat yopilgan' });
+  if (limited('msg' + uid, 25, 60e3)) return res.json({ ok: false, error: 'Juda tez yozyapsiz, biroz kuting' });
+  const now = Date.now();
+  await db('POST', 'chatMsgs/' + cid, { f: uid, t: text, ts: now });
+  const ix = (await db('GET', `chatIdx/${peer}/${cid}`)) || {};
+  const notified = c.notified && c.notified[peer] > now - 60e3;
+  await Promise.all([
+    db('PATCH', 'chats/' + cid, { last: { t: text.slice(0, 60), ts: now, f: uid }, ...(notified ? {} : { notified: { ...(c.notified || {}), [peer]: now } }) }),
+    db('PUT', `chatIdx/${uid}/${cid}`, { ts: now, unread: 0 }),
+    db('PUT', `chatIdx/${peer}/${cid}`, { ts: now, unread: (ix.unread || 0) + 1 })
+  ]);
+  if (!notified) {
+    const al = !c.revealed && c.anon && c.anon[uid];
+    const label = al ? `${al.name} ${al.emoji}` : String(((await db('GET', 'users/' + uid)) || {}).name || 'Kimdir').split(' ')[0];
+    pushChat(peer, `🎭 <b>${esc(label)}</b> sizga yangi xabar yubordi! Javob berish uchun kiring 👇`, cid);
+  }
+  res.json({ ok: true });
+}));
+
+/* --- Niqobni yechish (ikkala tomon ham bossa) --- */
+app.post('/api/chat/unmask', needAuth, wrap(async (req, res) => {
+  const ch = await loadChat(req, res); if (!ch) return;
+  const { cid, c, peer } = ch, uid = req.uid;
+  if (c.closed) return res.json({ ok: false, error: 'Chat yopilgan' });
+  const um = { ...(c.unmask || {}), [uid]: true };
+  const both = !!(um[uid] && um[peer]);
+  await db('PATCH', 'chats/' + cid, { unmask: um, ...(both ? { revealed: true } : {}) });
+  if (both) {
+    pushChat(peer, "🎉 <b>Niqob yechildi!</b> Endi bir-biringizni taniysiz. Chatni ochib tanishing 👇", cid);
+    pushChat(uid, "🎉 <b>Niqob yechildi!</b> Endi bir-biringizni taniysiz. Chatni ochib tanishing 👇", cid);
+  } else if (!(c.unmask && c.unmask[uid])) {
+    pushChat(peer, "🤝 Suhbatdoshingiz niqobni yechishga tayyor! Siz ham tayyor bo'lsangiz, tanishasiz 👇", cid);
+  }
+  res.json({ ok: true, revealed: both });
+}));
+
+/* --- Bloklash va shikoyat --- */
+app.post('/api/chat/block', needAuth, wrap(async (req, res) => {
+  const ch = await loadChat(req, res); if (!ch) return;
+  await Promise.all([db('PATCH', 'chats/' + ch.cid, { closed: true, closedBy: req.uid }), db('PUT', `blocks/${req.uid}/${ch.peer}`, true)]);
+  res.json({ ok: true });
+}));
+app.post('/api/chat/report', needAuth, wrap(async (req, res) => {
+  const ch = await loadChat(req, res); if (!ch) return;
+  const raw = await dbq('chatMsgs/' + ch.cid, 'orderBy=%22$key%22&limitToLast=20');
+  const lines = Object.values(raw && !raw.error ? raw : {}).map(m => `${m.f === req.uid ? 'SHIKOYATCHI' : 'AYBLANUVCHI'}: ${m.t}`);
+  await db('POST', 'reports', { cid: ch.cid, by: req.uid, against: ch.peer, ts: Date.now(), lines });
+  if (ADMIN_ID) bot.telegram.sendMessage(ADMIN_ID, `🚩 <b>Chat shikoyati</b>\n👤 Shikoyatchi: <code>${esc(req.uid)}</code>\n⚠️ Ayblanuvchi: <code>${esc(ch.peer)}</code>\n\n<pre>${esc(lines.join('\n').slice(0, 1500))}</pre>`, { parse_mode: 'HTML' }).catch(() => {});
+  res.json({ ok: true });
+}));
+
+/* --- «3 ta variantdan topish» --- */
+async function guessPayload(g) {
+  const tried = g.tries || [];
+  const opts = await Promise.all(g.opts.map(async id => { const u = (await db('GET', 'users/' + id)) || {}; return { id, name: u.name || 'Foydalanuvchi', photo: u.photo || '', tried: tried.includes(id) }; }));
+  return { opts };
+}
+app.post('/api/chat/guess-start', needAuth, wrap(async (req, res) => {
+  const ch = await loadChat(req, res); if (!ch) return;
+  const { cid, c, peer } = ch, uid = req.uid;
+  if (c.revealed || c.closed || !(c.anon && c.anon[peer])) return res.json({ ok: false, error: "Bu chatda taxmin qilib bo'lmaydi" });
+  const pp = (await db('GET', 'private/' + peer)) || {}, me = (await db('GET', 'private/' + uid)) || {};
+  if (pp.guessable === false) return res.json({ ok: false, error: "Suhbatdosh taxmin o'yinini o'chirgan" });
+  let g = c.guess && c.guess[uid];
+  if (g && g.solved) return res.json({ ok: false, error: 'Siz allaqachon topgansiz' });
+  if (!g) {
+    const [users, banned] = await Promise.all([db('GET', 'users'), db('GET', 'banned')]);
+    const pool = shuffle(Object.entries(users || {}).filter(([id, u]) => id !== uid && id !== peer && u && u.name && !(banned && banned[id])).map(x => x[0])).slice(0, 2);
+    if (pool.length < 2) return res.json({ ok: false, error: "Hozircha yetarli foydalanuvchi yo'q" });
+    g = { opts: shuffle([peer, ...pool]), tries: [] };
+    await db('PUT', `chats/${cid}/guess/${uid}`, { opts: g.opts });
+  }
+  const tries = g.tries || [];
+  res.json({ ok: true, ...(await guessPayload(g)), state: tries.length >= 2 ? 'over' : tries.length === 1 ? 'retry' : 'play', credits: await inviteCredits(uid, me) });
+}));
+app.post('/api/chat/guess', needAuth, wrap(async (req, res) => {
+  const ch = await loadChat(req, res); if (!ch) return;
+  const { cid, c, peer } = ch, uid = req.uid, pick = cleanId(req.body.pick);
+  const g = c.guess && c.guess[uid];
+  if (!g || !g.opts) return res.json({ ok: false, error: "Avval o'yinni boshlang" });
+  const tries = g.tries || [];
+  if (g.solved) return res.json({ ok: false, error: 'Siz allaqachon topgansiz' });
+  if (tries.length >= 2) return res.json({ ok: false, error: "O'yin tugadi" });
+  if (!g.opts.includes(pick) || tries.includes(pick)) return res.json({ ok: false, error: "Noto'g'ri tanlov" });
+  const me = (await db('GET', 'private/' + uid)) || {};
+  if (tries.length >= 1) {     // 2-urinish: 2 ta yangi do'st taklif qilish shart
+    const credits = await inviteCredits(uid, me);
+    if (credits < 2) return res.json({ ok: false, error: 'need_invites', credits });
+    await db('PATCH', 'private/' + uid, { invitesSpent: (me.invitesSpent || 0) + 2 });
+  }
+  if (pick === peer) {
+    await db('PATCH', `chats/${cid}/guess/${uid}`, { solved: true });
+    const pu = (await db('GET', 'users/' + peer)) || {};
+    pushChat(peer, "👀 Kimdir sizni suhbatdosh deb topdi! Xohlasangiz, niqobni yechib tanishing 👇", cid);
+    return res.json({ ok: true, correct: true, guessed: { name: pu.name || '', photo: pu.photo || '' } });   // @username faqat ikki tomonlama niqob yechilganda ochiladi
+  }
+  tries.push(pick);
+  await db('PATCH', `chats/${cid}/guess/${uid}`, { tries });
+  const left = await inviteCredits(uid, { ...me, invitesSpent: (me.invitesSpent || 0) + (tries.length >= 2 ? 2 : 0) });
+  res.json({ ok: true, correct: false, ...(await guessPayload({ ...g, tries })), state: tries.length >= 2 ? 'over' : 'retry', credits: left });
+}));
+
+// Eski ochiq username'larni users'dan private'ga ko'chirish (server ishga tushganda bir marta)
+setTimeout(async () => {
+  try {
+    if (!SECRET) return;
+    const users = (await db('GET', 'users')) || {};
+    for (const [id, u] of Object.entries(users)) {
+      if (u && u.username !== undefined) {
+        if (u.username) await db('PATCH', 'private/' + id, { username: u.username });
+        await db('DELETE', `users/${id}/username`);
+      }
+    }
+  } catch (e) {}
+}, 8000);
 
 /* ===== UXLAB QOLMASLIK (keep-alive) ===== */
 app.get('/health', (req, res) => res.send('ok'));
