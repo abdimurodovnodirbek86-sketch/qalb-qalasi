@@ -290,8 +290,8 @@ async function init() {
     cfg = await (await fetch('/config.json')).json();
     $('#who').innerHTML = avEl(me, 26) + esc(me.name.split(' ')[0]);
     const u = await D.g('users/' + me.id);
-    if (!u) await D.p('users/' + me.id, { name: me.name, photo: me.photo, username: me.username, createdAt: Date.now(), power: 0 });
-    else await D.u('users/' + me.id, { name: me.name, photo: me.photo, username: me.username });
+    if (!u) await D.p('users/' + me.id, { name: me.name, photo: me.photo, createdAt: Date.now(), power: 0 });
+    else await D.u('users/' + me.id, { name: me.name, photo: me.photo });
     await refreshMe();
 
     const ref = params.get('ref') || '';
@@ -1420,9 +1420,403 @@ function viralInit() {
   watch('ltw', 'letters/' + me.id, () => { if (isActive('letters')) lettersView(); });
 }
 
+/* =====================================================
+   RETENTION BLOKLARI
+   1) Archani muzlatish / eritish   2) Kunlik vazifalar + Sehrli Sandiq
+   3) Jonli harakatlar lentasi
+   ===================================================== */
+const tkDay = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
+const firstOf = n => String(n || '').split(' ')[0];
+const FREEZE_MAX = 3;
+
+/* ---------- 1) MUZLATISH VA ERITISH ---------- */
+let frozenNow = null;   // {by, name, time, until} yoki null
+const freezeLeft = () => meData.freezeDay === tkDay() ? Math.max(0, FREEZE_MAX - (meData.freezeN || 0)) : FREEZE_MAX;
+function ensureFrostEl() {
+  let f = $('#frost');
+  if (!f) { $('.stage').insertAdjacentHTML('beforeend', '<div id="frost" class="frost" hidden><div class="frost-label"></div></div>'); f = $('#frost'); }
+  return f;
+}
+async function refreshFrost() {
+  if (!cur) return;
+  const oid = cur.oid;
+  let f = null;
+  try { f = await D.g('frozen/' + oid); } catch (e) {}
+  if (!cur || cur.oid !== oid) return;
+  frozenNow = f && f.until > Date.now() ? f : null;
+  const el = ensureFrostEl();
+  el.hidden = !frozenNow;
+  $('#treeWrap').classList.toggle('frozen', !!frozenNow);
+  if (frozenNow) el.querySelector('.frost-label').textContent = cur.own
+    ? `❄️ ${frozenNow.name || 'Kimdir'} archangizni muzlatdi`
+    : `❄️ Muzlatilgan${frozenNow.name ? ' · ' + frozenNow.name : ''}`;
+  $('#btnThaw').hidden = !(cur.own && frozenNow);
+  if (!cur.own) {
+    const fb = $('#btnFreeze');
+    fb.disabled = !!frozenNow || freezeLeft() <= 0;
+    fb.textContent = frozenNow ? '❄️ Allaqachon muzlatilgan' : `❄️ Muzlatish (${freezeLeft()}/${FREEZE_MAX})`;
+  }
+}
+async function freezeTree() {
+  if (!cur || cur.own) return;
+  try {
+    const r = await apiX('/api/freeze', 'POST', { tree: cur.oid });
+    if (r.left !== undefined) { meData.freezeDay = tkDay(); meData.freezeN = FREEZE_MAX - r.left; }
+    if (!r.ok) { toast(r.error || 'Muzlatib bo\'lmadi'); return refreshFrost(); }
+    haptic('heavy');
+    toast('❄️ Archa muzlatildi!');
+    playFx('snow', '❄️ Siz archani muzlatdingiz');
+    refreshFrost();
+  } catch (e) { toast('Xato: ' + e.message); }
+}
+async function thawTree() {
+  try {
+    const r = await apiX('/api/thaw', 'POST', {});
+    if (r.ok) { haptic('medium'); toast('🔥 Muz erib ketdi!'); playFx('fireworks', '🔥 Archangiz eridi!'); }
+    refreshFrost();
+  } catch (e) { toast('Xato: ' + e.message); }
+}
+
+/* ---------- 2) KUNLIK VAZIFALAR + SEHRLI SANDIQ ---------- */
+let QST = { visit: false, letter: false, stars: 0, claimed: false };
+let qSave;
+const qDone = () => (QST.visit ? 1 : 0) + (QST.letter ? 1 : 0) + (QST.stars >= 3 ? 1 : 0);
+function qPersist() { clearTimeout(qSave); qSave = setTimeout(() => { D.p(`quests/${me.id}/${ymd()}`, QST).catch(() => {}); }, 600); }
+function qUI() { const e = $('#qCount'); if (e) e.textContent = qDone(); }
+function questProgress(kind) {
+  if (QST.claimed) return;
+  const before = qDone();
+  if (kind === 'visit') QST.visit = true;
+  else if (kind === 'letter') QST.letter = true;
+  else if (kind === 'stars') QST.stars = Math.min(3, QST.stars + 1);
+  qPersist(); qUI();
+  const after = qDone();
+  if (after > before) toast(after === 3 ? '🎁 3/3! Sehrli Sandiqni ochishingiz mumkin!' : `🎁 Vazifa bajarildi: ${after}/3`);
+}
+async function questInit() {
+  try {
+    const q = await D.g(`quests/${me.id}/${ymd()}`);
+    if (q) QST = { visit: !!q.visit, letter: !!q.letter, stars: q.stars || 0, claimed: !!q.claimed };
+  } catch (e) {}
+  qUI();
+}
+function renderQuests() {
+  const rows = [
+    ['👀', "Do'stingizning archasiga kiring", QST.visit, QST.visit ? '✓' : '0/1'],
+    ['💌', 'Maktub yozing', QST.letter, QST.letter ? '✓' : '0/1'],
+    ['🌟', '3 ta uchayotgan yulduzni tuting', QST.stars >= 3, `${Math.min(3, QST.stars)}/3`]
+  ];
+  const d = qDone();
+  $('#questBody').innerHTML = `<div class="bar"><i style="width:${d / 3 * 100}%"></i></div>` +
+    rows.map(r => `<div class="glass quest-row${r[2] ? ' ok' : ''}"><span class="q-ico">${r[0]}</span><span class="q-txt">${r[1]}</span><b>${r[3]}</b></div>`).join('') +
+    `<button id="claimChest" class="btn gold" ${QST.claimed || d < 3 ? 'disabled' : ''}>${QST.claimed ? '✅ Sandiq ochilgan' : d < 3 ? `🔒 Sehrli Sandiq (${d}/3)` : '🎁 Sehrli Sandiqni ochish'}</button>
+     <p class="mut small center">Mukofot: +150 ball va archa uchun 👑 Oltin Toj bezagi. Vazifalar har kuni yangilanadi.</p>`;
+}
+function openQuests() { renderQuests(); openModal('m-quests'); }
+async function claimChest() {
+  if (QST.claimed || qDone() < 3) return;
+  QST.claimed = true; qPersist();
+  const u = (await D.g('users/' + me.id)) || {};
+  await D.u('users/' + me.id, { bonus: (u.bonus || 0) + 150, power: (u.power || 0) + 150, goldCrown: true });
+  meData.goldCrown = true; meData.bonus = (u.bonus || 0) + 150; meData.power = (u.power || 0) + 150;
+  closeModals(); haptic('heavy');
+  const b = $('#lanternBurst');
+  $('#burstTxt').textContent = '+150 · 👑 Oltin Toj';
+  b.hidden = false; b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
+  setTimeout(() => { b.hidden = true; }, 1900);
+  playFx('fireworks', '🎁 Sehrli Sandiq ochildi: +150 ball va Oltin Toj!');
+  if (cur && cur.own) openTree(me.id, true);
+}
+function drawGoldCrown() {
+  const old = $('#goldCrown'); if (old) old.remove();
+  if (!(cur && cur.ow && cur.ow.goldCrown)) return;
+  $('#treeSvg').insertAdjacentHTML('beforeend',
+    `<g id="goldCrown" class="gold-crown"><circle cx="200" cy="18" r="30" fill="url(#glowGold)"/><path d="M168 34 L174 8 L187 21 L200 2 L213 21 L226 8 L232 34 Z" fill="url(#gGold)" stroke="#a66b00" stroke-width="1.5" stroke-linejoin="round"/><circle cx="200" cy="22" r="3" fill="#ff4d6d"/><circle cx="184" cy="26" r="2.4" fill="#4dd2ff"/><circle cx="216" cy="26" r="2.4" fill="#5dffa0"/></g>`);
+}
+
+/* ---------- 3) JONLI HARAKATLAR LENTASI ---------- */
+const TICK_URL = () => `${cfg.db}/activity.json?orderBy=%22$key%22&limitToLast=12`;
+async function logAct(text) {
+  try { await D.a('activity', { text: String(text).slice(0, 120), time: Date.now() }); } catch (e) {}
+}
+async function loadTicker() {
+  try {
+    const j = await (await fetch(TICK_URL())).json();
+    if (!j || j.error) return;
+    const list = Object.values(j).filter(a => a && a.text && Date.now() - (a.time || 0) < 864e5).sort((a, b) => b.time - a.time).slice(0, 10);
+    renderTicker(list);
+  } catch (e) {}
+}
+function renderTicker(list) {
+  const t = $('#ticker');
+  if (!list.length) { t.hidden = true; document.body.classList.remove('has-ticker'); return; }
+  t.hidden = false; document.body.classList.add('has-ticker');
+  const html = list.map(a => `<span class="tk">${esc(a.text)}</span>`).join('<i class="tk-sep">✦</i>');
+  const tr = $('#tickerTrack');
+  tr.innerHTML = html + '<i class="tk-sep">✦</i>' + html + '<i class="tk-sep">✦</i>';
+  const chars = list.reduce((n, a) => n + a.text.length + 3, 0);
+  tr.style.animationDuration = Math.max(18, chars * 0.28) + 's';
+}
+function tickerInit() {
+  loadTicker();
+  try {
+    const es = new EventSource(TICK_URL());
+    let first = true, t;
+    const h = () => { if (first) { first = false; return; } clearTimeout(t); t = setTimeout(loadTicker, 800); };
+    es.addEventListener('put', h); es.addEventListener('patch', h); es.onerror = () => {};
+  } catch (e) {}
+  setInterval(loadTicker, 60000);
+  if (!meData.joinLogged && Date.now() - (meData.createdAt || 0) < 3600e3) {
+    logAct(`🎉 ${firstOf(me.name)} Qalb Archasiga qo'shildi`);
+    D.u('users/' + me.id, { joinLogged: true }).catch(() => {});
+  }
+}
+
+/* ---------- Mavjud funksiyalarga ulanish ---------- */
+const _openTree2 = openTree;
+openTree = async function (oid, silent) {
+  const r = await _openTree2(oid, silent);
+  try {
+    if (cur && cur.oid === oid) {
+      drawGoldCrown();
+      refreshFrost();
+      watch('fz', 'frozen/' + oid, () => { if (isActive('home') && cur && cur.oid === oid) refreshFrost(); });
+      if (!silent && oid !== me.id) questProgress('visit');
+    }
+  } catch (e) {}
+  return r;
+};
+const _sendLetter2 = sendLetter;
+sendLetter = async function () {
+  const target = letterTarget;
+  await _sendLetter2();
+  if ($('#m-letter').classList.contains('hidden')) {
+    questProgress('letter');
+    if (cur && cur.oid === target && cur.ow && cur.ow.name) logAct(`🔥 ${firstOf(cur.ow.name)} yangi maktub oldi`);
+  }
+};
+const _answer2 = answer;
+answer = async function (k) {
+  const oid = T && T.oid;
+  await _answer2(k);
+  if (isActive('result') && cur && cur.oid === oid && cur.ow) logAct(`🎯 ${firstOf(me.name)}: ${firstOf(cur.ow.name)}ning archasida ${$('#resScore').textContent}`);
+};
+const _addStars2 = addStars;
+addStars = function (n) { _addStars2(n); if (n === 10) questProgress('stars'); };
+let lanternLogged = '';
+const _lightLantern2 = lightLantern;
+lightLantern = async function () {
+  await _lightLantern2();
+  const s = effStreak(meData), key = ymd() + '-' + s;
+  if ([3, 7, 14, 30, 50, 100].includes(s) && meData.lastLit === ymd() && lanternLogged !== key) {
+    lanternLogged = key;
+    logAct(`🔥 ${firstOf(me.name)} Qalb Chirog'ini ${s} kun ketma-ket yoqdi!`);
+  }
+};
+
+function bindRetention() {
+  $('#btnFreeze').onclick = freezeTree;
+  $('#btnThaw').onclick = thawTree;
+  $('#btnQuests').onclick = openQuests;
+  $('#questBody').onclick = e => { if (e.target.closest('#claimChest')) claimChest(); };
+}
+function retentionInit() { questInit(); tickerInit(); }
+
+/* =====================================================
+   SOCIAL: anonim chat, niqobni yechish, radar, taxmin
+   ===================================================== */
+const cApi = (p, body) => apiX(p, body ? 'POST' : 'GET', body);
+let CH = { id: null, last: '', msgs: [], view: null, timer: null, arm: '', guess: null };
+const hhmm = ts => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const chAv = (p, s) => p && p.anon
+  ? `<span class="anon-av" style="width:${s}px;height:${s}px;--h:${p.hue || 0}"><i style="font-size:${Math.round(s * .5)}px">${esc(p.emoji || '🎭')}</i></span>`
+  : avEl(p || {}, s);
+const setNavChats = () => $$('.nav button').forEach(b => b.classList.toggle('on', b.dataset.go === 'chats'));
+function setBadge(n) { const b = $('[data-go="chats"] .nbadge'); if (b) { b.hidden = !n; b.textContent = n > 9 ? '9+' : n; } }
+
+/* ---- 18+ tasdiq (anonim funksiyalar uchun) ---- */
+async function ensureAdult() {
+  if (window.__adultOk) return true;
+  try { const r = await cApi('/api/social/me'); if (r && r.adult) { window.__adultOk = true; return true; } } catch (e) {}
+  return new Promise(resolve => { window.__adultResolve = resolve; $('#adultOk').checked = false; $('#adultGo').disabled = true; openModal('m-adult'); });
+}
+async function acceptAdult() {
+  const r = await cApi('/api/social/adult', { guessable: $('#adultGuess').checked });
+  if (!r.ok) return toast(r.error || 'Xato');
+  window.__adultOk = true; closeModals();
+  if (window.__adultResolve) { window.__adultResolve(true); window.__adultResolve = null; }
+}
+
+/* ---- Anonim yozish (birovning archasidan) ---- */
+async function startAnon(oid) {
+  if (!(await ensureAdult())) return;
+  const r = await cApi('/api/chat/start', { to: oid });
+  if (!r.ok) return toast(r.error || 'Xato');
+  openChat(r.id);
+}
+
+/* ---- Radar ---- */
+async function runRadar() {
+  if (!(await ensureAdult())) return;
+  const b = $('#btnRadar');
+  b.disabled = true; b.textContent = '🧲 Qidirilmoqda…';
+  try {
+    const r = await cApi('/api/radar', {});
+    if (!r.ok) return toast(r.error || 'Xato');
+    if (r.found) { haptic('heavy'); toast(`🧲 ${r.pct}% mos inson topildi!`); openChat(r.id); }
+    else toast(`80%+ mos inson hozircha yo'q (eng yaqini ${r.best}%). Do'stlaringizni taklif qiling!`, true);
+  } finally { b.disabled = false; b.textContent = '🧲 Menga mos insonni top'; }
+}
+
+/* ---- Chatlar ro'yxati ---- */
+async function chatsView() {
+  show('chats'); setNavChats();
+  const box = $('#chatList');
+  box.innerHTML = '<div class="load"><div class="spinner"></div></div>';
+  try {
+    const [r, s] = await Promise.all([cApi('/api/chat/list'), cApi('/api/social/me')]);
+    if (!r.ok) { box.innerHTML = `<p class="mut center">${esc(r.error || 'Yuklanmadi')}</p>`; return; }
+    if (s && s.ok) $('#optGuess').checked = s.guessable !== false;
+    box.innerHTML = r.chats.map(c => `<div class="glass row chat-item" data-id="${esc(c.id)}">${chAv(c.peer, 44)}<span class="nm"><b>${esc(c.peer.name)}</b><br><span class="mut small">${c.closed ? '🚫 Chat yopilgan' : c.last ? (c.last.mine ? 'Siz: ' : '') + esc(c.last.t) : 'Yangi chat'}</span></span>${c.unread ? `<b class="unread">${c.unread}</b>` : ''}</div>`).join('')
+      || `<div class="card glass center"><p>Hozircha chat yo'q.</p><p class="mut">Birovning archasida «🎭 Anonim yozish» ni bosing yoki «🧲 Menga mos insonni top» dan foydalaning.</p></div>`;
+    setBadge(r.unreadTotal || 0);
+  } catch (e) { box.innerHTML = '<p class="mut center">Yuklanmadi</p>'; }
+}
+
+/* ---- Suhbat ---- */
+async function openChat(id) {
+  clearInterval(CH.timer);
+  CH = { id, last: '', msgs: [], view: null, timer: null, arm: '', guess: null };
+  show('chat'); setNavChats();
+  $('#msgList').innerHTML = '<div class="load"><div class="spinner"></div></div>';
+  if (!(await pollChat(true))) return chatsView();
+  CH.timer = setInterval(() => { if (isActive('chat') && !document.hidden) pollChat(); }, 3000);
+}
+async function pollChat(scroll) {
+  try {
+    const r = await cApi(`/api/chat/get?id=${encodeURIComponent(CH.id)}&after=${encodeURIComponent(CH.last)}`);
+    if (!r.ok) { toast(r.error || 'Xato'); return false; }
+    CH.view = r.view;
+    const fresh = r.msgs.filter(m => m.k !== CH.last);
+    if (fresh.length) { CH.msgs.push(...fresh); CH.last = fresh[fresh.length - 1].k; }
+    renderChat(scroll || fresh.length > 0);
+    return true;
+  } catch (e) { return false; }
+}
+function renderChat(scroll) {
+  const v = CH.view; if (!v) return;
+  const sub = v.revealed ? '✅ Tanishgansiz' : v.peer.anon ? '🎭 Anonim suhbatdosh' : `🎭 Siz anonimsiz${v.me.alias ? ': ' + esc(v.me.alias.name) + ' ' + esc(v.me.alias.emoji) : ''}`;
+  $('#chatWho').innerHTML = `${chAv(v.peer, 44)}<div class="chat-id"><b>${esc(v.peer.name)}</b><span class="mut small">${sub}</span></div>`;
+  let a = '';
+  if (!v.closed) {
+    if (!v.revealed) a += `<button class="mini ${v.unmask.me ? '' : 'ok'}" data-act="unmask">${v.unmask.me ? '⏳ Javob kutilmoqda' : v.unmask.peer ? '🤝 Sherigingiz tayyor! Niqobni yeching' : '🤝 Niqobni yechish (Tanishish)'}</button>`;
+    if (v.canGuess) a += '<button class="mini" data-act="guess">🎯 Kimligini top</button>';
+    a += '<button class="mini danger" data-act="block">🚫 Bloklash</button><button class="mini" data-act="report">🚩 Shikoyat</button>';
+  }
+  $('#chatActs').innerHTML = a;
+  const rv = $('#chatReveal');
+  if (v.revealed) {
+    rv.hidden = false;
+    rv.innerHTML = `${avEl(v.peer, 56)}<div><b>${esc(v.peer.name)}</b><br>${v.peer.username ? `<a class="tglink" data-user="${esc(v.peer.username)}">@${esc(v.peer.username)}</a>` : '<span class="mut small">Username yo\'q</span>'}</div>`;
+  } else if (v.guessedPeer) {
+    rv.hidden = false;
+    rv.innerHTML = `${avEl(v.guessedPeer, 44)}<div>🎉 Siz topdingiz: <b>${esc(v.guessedPeer.name)}</b><br><span class="mut small">@username niqob ikki tomonlama yechilgach ochiladi</span></div>`;
+  } else rv.hidden = true;
+  $('#msgList').innerHTML = CH.msgs.map(m => `<div class="msg ${m.mine ? 'me' : 'them'}"><span>${esc(m.t)}</span><i>${hhmm(m.ts)}</i></div>`).join('') || '<p class="mut center">Birinchi xabarni yozing 👋</p>';
+  $('#msgInput').disabled = $('#msgSend').disabled = !!v.closed;
+  $('#msgInput').placeholder = v.closed ? 'Chat yopilgan' : 'Xabar yozing…';
+  if (scroll) window.scrollTo(0, document.body.scrollHeight);
+}
+async function sendMsg() {
+  const inp = $('#msgInput'), t = inp.value.trim();
+  if (!t || !CH.id) return;
+  inp.value = '';
+  const r = await cApi('/api/chat/send', { id: CH.id, text: t });
+  if (!r.ok) { toast(r.error || 'Yuborilmadi'); inp.value = t; return; }
+  pollChat(true);
+}
+function arm(name, msg) {
+  if (CH.arm === name) { CH.arm = ''; return true; }
+  CH.arm = name; toast(msg);
+  setTimeout(() => { if (CH.arm === name) CH.arm = ''; }, 4000);
+  return false;
+}
+async function chatAct(e) {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act;
+  if (act === 'unmask') {
+    if (!arm('unmask', "Aniqmi? Ikkala tomon bossa, ism, rasm va @username ochiladi. Yana bosing")) return;
+    const r = await cApi('/api/chat/unmask', { id: CH.id });
+    if (!r.ok) return toast(r.error || 'Xato');
+    toast(r.revealed ? '🎉 Niqob yechildi!' : '⏳ Sherigingiz javobini kutamiz'); haptic('medium'); pollChat(true);
+  } else if (act === 'guess') openGuess();
+  else if (act === 'block') {
+    if (!arm('block', 'Bloklansa chat yopiladi. Yana bosing')) return;
+    await cApi('/api/chat/block', { id: CH.id }); toast('🚫 Bloklandi'); chatsView();
+  } else if (act === 'report') {
+    if (!arm('report', 'Shikoyat adminga yuboriladi. Yana bosing')) return;
+    const r = await cApi('/api/chat/report', { id: CH.id }); toast(r.ok ? '🚩 Shikoyat yuborildi. Rahmat!' : 'Xato');
+  }
+}
+
+/* ---- «3 ta variantdan topish» ---- */
+function renderGuess(r) {
+  CH.guess = r;
+  const over = r.state === 'over';
+  $('#guessBody').innerHTML = `<p class="mut">Suhbatdoshingiz shu 3 kishidan biri. Kim deb o'ylaysiz?</p>` +
+    r.opts.map(o => `<button class="opt gopt" data-pick="${esc(o.id)}" ${o.tried || over ? 'disabled' : ''}>${avEl(o, 40)}<b>${esc(o.name)}</b>${o.tried ? ' ❌' : ''}</button>`).join('') +
+    (r.state === 'retry' ? `<div class="glass letter"><b>🔒 Keyingi urinish</b><p class="mut small">Yana urinish uchun 2 ta yangi do'stingiz havolangiz orqali kirishi kerak. Hozir: <b>${r.credits || 0}/2</b></p><button class="btn gold" id="guessInvite">📨 Do'stlarni taklif qilish</button></div>` : '') +
+    (over ? `<p class="center">O'yin tugadi. Niqobni yechib tanishishingiz mumkin 🤝</p>` : '');
+}
+async function openGuess() {
+  const r = await cApi('/api/chat/guess-start', { id: CH.id });
+  if (!r.ok) return toast(r.error || 'Xato');
+  renderGuess(r); openModal('m-guess');
+}
+async function guessClick(e) {
+  if (e.target.closest('#guessInvite')) return shareLink(link('ref_' + me.id), SHARE_TXT);
+  const b = e.target.closest('[data-pick]'); if (!b || b.disabled) return;
+  const r = await cApi('/api/chat/guess', { id: CH.id, pick: b.dataset.pick });
+  if (r.error === 'need_invites') { renderGuess({ ...CH.guess, state: 'retry', credits: r.credits }); return toast("2 ta yangi do'stni taklif qiling"); }
+  if (!r.ok) return toast(r.error || 'Xato');
+  if (r.correct) {
+    haptic('heavy');
+    $('#guessBody').innerHTML = `<div class="center"><div class="big">🎉</div><h2>To'g'ri topdingiz!</h2>${avEl(r.guessed, 72)}<h2>${esc(r.guessed.name)}</h2><p class="mut">Suhbatdoshingizga xabar yuborildi. @username ikkala tomon niqobni yechgach ochiladi.</p></div>`;
+    pollChat(true);
+  } else { haptic('light'); toast("❌ Noto'g'ri"); renderGuess(r); }
+}
+
+/* ---- Ulanish ---- */
+const _show3 = show;
+show = function (n) { if (n !== 'chat' && CH.timer) { clearInterval(CH.timer); CH.timer = null; } return _show3(n); };
+
+function bindSocial() {
+  $('[data-go="chats"]').onclick = chatsView;
+  $('#btnAnon').onclick = () => startAnon(cur.oid);
+  $('#btnRadar').onclick = runRadar;
+  $('#optGuess').onchange = e => cApi('/api/social/settings', { guessable: e.target.checked });
+  $('#chatList').onclick = e => { const r = e.target.closest('.chat-item'); if (r) openChat(r.dataset.id); };
+  $('#chatBack').onclick = chatsView;
+  $('#msgSend').onclick = sendMsg;
+  $('#msgInput').onkeydown = e => { if (e.key === 'Enter') sendMsg(); };
+  $('#chatActs').onclick = chatAct;
+  $('#chatReveal').onclick = e => { const a = e.target.closest('[data-user]'); if (a) { const u = 'https://t.me/' + a.dataset.user; if (tg) tg.openTelegramLink(u); else window.open(u); } };
+  $('#adultOk').onchange = e => { $('#adultGo').disabled = !e.target.checked; };
+  $('#adultGo').onclick = acceptAdult;
+  $('#guessBody').onclick = guessClick;
+}
+async function socialInit() {
+  const poll = async () => { if (document.hidden) return; try { const r = await cApi('/api/chat/unread'); if (r.ok) setBadge(r.unreadTotal || 0); } catch (e) {} };
+  poll(); setInterval(poll, 40000);
+  const cid = params.get('chat');
+  if (cid) openChat(cid);
+}
+
 bind();
 bindAdmin();
 bindNextgen();
 bindViral();
+bindRetention();
+bindSocial();
 setTheme(getTheme());
-init().then(afterInit).then(nextgenInit).then(viralInit);
+init().then(afterInit).then(nextgenInit).then(viralInit).then(retentionInit).then(socialInit);
