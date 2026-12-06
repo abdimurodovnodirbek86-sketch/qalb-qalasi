@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="uz">
+<html lang="uz" data-lang="uz">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -30,11 +30,17 @@
   <div class="logo"><span class="logo-ico">🎄</span><span class="logo-txt">Qalb Archasi</span></div>
   <div class="top-r">
     <button id="streakPill" class="pill" aria-label="Qalb Chirog'i ketma-ketligi"><span class="flame">🔥</span><b id="streakN">0</b></button>
+    <button id="btnMusic" class="pill icon" aria-label="Fon musiqasi" data-i18n-aria="top.music">🎵</button>
     <button id="starPill" class="pill" aria-label="Yulduzlar do'koni"><span>⭐</span><b id="starN">0</b></button>
     <button id="btnTheme" class="pill icon" aria-label="Mavzuni almashtirish">🎨</button>
     <div id="who" class="chip"></div>
   </div>
 </header>
+
+<!-- Jonli harakatlar lentasi -->
+<div id="ticker" class="ticker" hidden>
+  <div class="ticker-in"><span class="ticker-dot">●</span><div class="ticker-win"><div id="tickerTrack" class="ticker-track"></div></div></div>
+</div>
 
 <!-- ============ ASOSIY EKRANLAR ============ -->
 <main id="view">
@@ -59,7 +65,10 @@
   <section id="screen-home" class="screen">
     <div class="stage">
       <div id="banner" class="banner">Archa</div>
+      <div id="treeLevel" class="tree-level" data-level="oddiy" data-i18n="tree.level.basic">🎄 Oddiy archa</div>
+      <div id="catBadge" class="cat-badge" hidden></div>
 
+      <button id="btnQuests" class="tool quest-pill" aria-label="Kunlik vazifalar">🎁 Vazifalar (<b id="qCount">0</b>/3)</button>
       <button id="btnLegend" class="tool tool-l" aria-label="Darajalar">ℹ️</button>
       <div class="tools">
         <button id="zoomIn" class="tool" aria-label="Kattalashtirish">+</button>
@@ -163,6 +172,7 @@
 
           <!-- JS: uchqunlar va akkaunt-sharchalar -->
           <g id="sparkles"></g>
+          <g id="gifts"></g>
           <g id="ornaments"></g>
         </svg>
       </div>
@@ -189,6 +199,7 @@
 
       <!-- Faqat o'z archamda -->
       <div id="ownActions">
+        <button id="btnThaw" class="btn flame-btn" hidden>🔥 Eritish</button>
         <div id="lanternCard" class="lantern">
           <div class="lantern-ico" id="lanternIco">🔥</div>
           <div class="lantern-txt">
@@ -203,6 +214,8 @@
           <button id="btnIG" class="btn ig">📸 Instagram Story</button>
           <button id="btnTG" class="btn">📲 Telegram Story</button>
         </div>
+        <button id="btnBaraka" class="btn gold" data-i18n="act.baraka">🎁 Kunlik Baraka Qutisi</button>
+        <button id="btnCats" class="btn" data-i18n="act.cats">📝 Test turini tanlash</button>
         <button id="btnQBuilder" class="btn">➕ O'z savolim (<span id="qbCount">0</span>/5)</button>
         <button id="btnEdit" class="link-btn">✏️ Javoblarimni o'zgartirish</button>
         <button id="btnAdmin" class="btn gold js-admin" hidden>👑 Admin Panel</button>
@@ -216,6 +229,10 @@
           <button id="btnLetter" class="btn">💌 Maktub</button>
         </div>
         <div id="mineResult" class="info" hidden></div>
+        <button id="btnGift" class="btn" data-i18n="act.gift">🎁 Hadya yuborish</button>
+        <button id="btnCapLetter" class="btn" data-i18n="act.capLetter">⏳ 2027 kapsulasiga maktub</button>
+        <button id="btnAnon" class="btn">🎭 Anonim yozish</button>
+        <button id="btnFreeze" class="btn ice">❄️ Muzlatish</button>
         <div class="fx-row">
           <button class="fxb" data-fx="fireworks"><i>🎆</i><span>Mushakbozlik</span></button>
           <button class="fxb" data-fx="snow"><i>❄️</i><span>Qor yog'dirish</span></button>
@@ -362,14 +379,199 @@
     <button id="admBack" class="btn ghost">← Archaga qaytish</button>
   </section>
 
+  <!-- ===== ANONIM CHATLAR ===== -->
+  <section id="screen-chats" class="screen">
+    <h2 class="sec-title">💬 Anonim chatlar</h2>
+    <button id="btnRadar" class="btn gold">🧲 Menga mos insonni top</button>
+    <label class="check glass opt-row"><input type="checkbox" id="optGuess" checked><span>🎲 Meni «kimligini top» o'yiniga qo'shish</span></label>
+    <div id="chatList"></div>
+  </section>
+
+  <section id="screen-chat" class="screen">
+    <div class="glass chat-head"><button id="chatBack" class="mini">←</button><div id="chatWho" class="chat-who"></div></div>
+    <div id="chatActs" class="chat-acts"></div>
+    <div id="chatReveal" class="glass chat-reveal" hidden></div>
+    <div id="msgList" class="msg-list"></div>
+    <div class="msg-bar"><input id="msgInput" type="text" maxlength="400" placeholder="Xabar yozing…" autocomplete="off"><button id="msgSend" class="btn gold">➤</button></div>
+  </section>
+
+  <!-- ===== TEST KATEGORIYALARI (Test kim uchun?) ===== -->
+  <section id="screen-cats" class="screen">
+    <h2 class="sec-title" data-i18n="cats.title">📝 Test kim uchun?</h2>
+    <p class="mut" data-i18n="cats.sub">Archangiz uchun test turini tanlang. Savollar shunga mos bo'ladi.</p>
+    <div id="catGrid" class="cat-grid">
+      <button class="cat-card" data-cat="lovers"><i>❤️</i><b data-i18n="cat.lovers">Juftliklar uchun</b><span data-i18n="cat.lovers.d">Halol sevgi va sadoqat</span></button>
+      <button class="cat-card" data-cat="match"><i>💞</i><b data-i18n="cat.match">Juftlik Mosligi</b><span data-i18n="cat.match.d">Ikkalangiz alohida javob berasiz</span></button>
+      <button class="cat-card" data-cat="family"><i>🏡</i><b data-i18n="cat.family">Oila</b><span data-i18n="cat.family.d">Ota-ona, aka-uka, opa-singil</span></button>
+      <button class="cat-card" data-cat="friends"><i>🤝</i><b data-i18n="cat.friends">Chin do'stlar</b><span data-i18n="cat.friends.d">Kim sizni eng yaxshi biladi?</span></button>
+      <button class="cat-card" data-cat="girls"><i>👯‍♀️</i><b data-i18n="cat.girls">Dugonalar siri</b><span data-i18n="cat.girls.d">Faqat o'zimizniki</span></button>
+      <button class="cat-card" data-cat="classmates"><i>🎓</i><b data-i18n="cat.classmates">Sinfdosh va kursdoshlar</b><span data-i18n="cat.classmates.d">Maktab va universitet xotiralari</span></button>
+      <button class="cat-card" data-cat="secret"><i>🤫</i><b data-i18n="cat.secret">Maxfiy savollar</b><span data-i18n="cat.secret.d">Faqat jasurlar uchun</span></button>
+      <button class="cat-card" data-cat="funny"><i>😂</i><b data-i18n="cat.funny">Kulgili test</b><span data-i18n="cat.funny.d">Hazil va quvnoq savollar</span></button>
+    </div>
+    <button id="btnCatCustom" class="btn" data-i18n="cats.custom">➕ O'z savolimni qo'shish</button>
+  </section>
+
+  <!-- ===== JUFTLIK MOSLIGI (ikki tomonlama) ===== -->
+  <section id="screen-match" class="screen">
+    <h2 class="sec-title" data-i18n="match.title">💞 Juftlik Mosligi</h2>
+    <div class="card glass center">
+      <div class="match-row"><span id="mAvMe" class="av"></span><div class="beam"></div><span id="mAvPartner" class="av"></span></div>
+      <p id="matchStatus" class="mut"></p>
+      <button id="btnMatchInvite" class="btn gold" data-i18n="match.invite">📨 Juftimni taklif qilish</button>
+      <button id="btnMatchStart" class="btn" hidden data-i18n="match.start">✍️ O'z javoblarimni belgilash</button>
+    </div>
+    <div id="matchResult" class="card glass center" hidden>
+      <div class="mut" data-i18n="match.result">Sizlarning moslikingiz</div>
+      <div id="matchPct" class="big">0%</div>
+      <p id="matchAi"></p>
+      <button id="btnMatchShare" class="btn ig" data-i18n="match.share">📸 Natijani ulashish</button>
+    </div>
+  </section>
+
+  <!-- ===== O'YINLAR OLAMI ===== -->
+  <section id="screen-games" class="screen">
+    <h2 class="sec-title" data-i18n="games.title">🎮 O'yinlar olami</h2>
+    <div class="game-grid">
+      <button class="game-card" data-game="mystery"><i>🎭</i><b data-i18n="game.mystery">Sirli Mehmon</b><span data-i18n="game.mystery.d">Kim yashirinib javob beryapti?</span></button>
+      <button class="game-card" data-game="race"><i>🐎</i><b data-i18n="game.race">Tulpor Poygasi</b><span data-i18n="game.race.d">2–6 o'yinchi, tezkor savollar</span></button>
+      <button class="game-card" data-game="freeze"><i>❄️</i><b data-i18n="game.freeze">Qorbo'ron / Muzlatish</b><span data-i18n="game.freeze.d">Do'st archasini 1 soatga muzlat</span></button>
+      <button class="game-card" data-game="baraka"><i>🎁</i><b data-i18n="game.baraka">Kunlik Baraka Qutisi</b><span data-i18n="game.baraka.d">Har kuni 1 marta ochiladi</span></button>
+    </div>
+    <button class="btn" data-open="regions" data-i18n="games.regions">🗺️ Viloyatlar musobaqasi</button>
+  </section>
+
+  <!-- ===== SIRLI MEHMON ===== -->
+  <section id="screen-mystery" class="screen">
+    <h2 class="sec-title" data-i18n="mys.title">🎭 Sirli Mehmon</h2>
+    <div id="mysLobby" class="card glass">
+      <p class="mut" data-i18n="mys.rule">Bir kishi yashirincha savollarga javob beradi, qolganlar u kimligini topadi.</p>
+      <button id="mysCreate" class="btn gold" data-i18n="mys.create">➕ Xona ochish</button>
+      <input id="mysCode" type="text" maxlength="6" placeholder="Xona kodi" autocomplete="off">
+      <button id="mysJoin" class="btn" data-i18n="mys.join">Qo'shilish</button>
+    </div>
+    <div id="mysRoom" class="card glass" hidden>
+      <div class="mut"><span data-i18n="mys.room">Xona</span>: <b id="mysRoomCode"></b> · <span id="mysCount">0</span> <span data-i18n="mys.players">o'yinchi</span></div>
+      <div id="mysRole" class="info"></div>
+      <div id="mysQuestions"></div>
+      <div id="mysGuessList" class="opts"></div>
+      <button id="mysStart" class="btn gold" hidden data-i18n="mys.start">▶️ Boshlash</button>
+      <button id="mysShare" class="btn ig" data-i18n="mys.share">📨 Guruhga yuborish</button>
+      <button id="mysLeave" class="btn ghost" data-i18n="mys.leave">Chiqish</button>
+    </div>
+  </section>
+
+  <!-- ===== TULPOR POYGASI ===== -->
+  <section id="screen-race" class="screen">
+    <h2 class="sec-title" data-i18n="race.title">🐎 Tulpor Poygasi</h2>
+    <div id="raceLobby" class="card glass">
+      <p class="mut" data-i18n="race.rule">2–6 o'yinchi tezkor savollarga javob berib, tulporini marraga birinchi olib keladi.</p>
+      <select id="raceMax" aria-label="O'yinchilar soni">
+        <option value="2">2 o'yinchi</option><option value="3">3 o'yinchi</option><option value="4" selected>4 o'yinchi</option>
+        <option value="5">5 o'yinchi</option><option value="6">6 o'yinchi</option>
+      </select>
+      <button id="raceCreate" class="btn gold" data-i18n="race.create">➕ Poyga ochish</button>
+      <input id="raceCode" type="text" maxlength="6" placeholder="Poyga kodi" autocomplete="off">
+      <button id="raceJoin" class="btn" data-i18n="race.join">Qo'shilish</button>
+    </div>
+    <div id="raceRoom" hidden>
+      <div id="raceTrack" class="race-track"></div>
+      <div class="card glass">
+        <div class="bar"><i id="raceTimer"></i></div>
+        <h2 id="raceQ"></h2>
+        <div id="raceOpts" class="opts"></div>
+      </div>
+      <div id="racePlayers" class="mut small"></div>
+      <button id="raceStart" class="btn gold" hidden data-i18n="race.start">▶️ Poygani boshlash</button>
+      <button id="raceShare" class="btn ig" data-i18n="race.share">📨 Do'stlarni chaqirish</button>
+      <button id="raceLeave" class="btn ghost" data-i18n="race.leave">Chiqish</button>
+    </div>
+  </section>
+
+  <!-- ===== 2027 VAQT KAPSULASI ===== -->
+  <section id="screen-capsule" class="screen">
+    <h2 class="sec-title" data-i18n="cap.title">⏳ 2027 Vaqt Kapsulasi</h2>
+    <div class="card glass">
+      <p class="mut" data-i18n="cap.sub">Kelasi yilgi eng katta ezgu niyatingizni yozing. U belgilangan sanagacha qulflanib turadi.</p>
+      <textarea id="capText" rows="4" maxlength="500" placeholder="Kelasi yilgi niyatim…"></textarea>
+      <div class="mut small">🔒 <span data-i18n="cap.opens">Ochilish sanasi</span>: <b id="capDate">2027-01-01</b> <span id="capLeft"></span></div>
+      <button id="capSave" class="btn gold" data-i18n="cap.save">🔐 Kapsulaga solish</button>
+    </div>
+    <div class="card glass">
+      <h2 data-i18n="cap.mail">📬 Pochta qutisi</h2>
+      <p class="mut small" data-i18n="cap.mail.sub">Do'stlaringiz yozgan maktublar sana kelguncha qulflanib turadi.</p>
+      <div id="capMail"></div>
+    </div>
+  </section>
+
+  <!-- ===== VILOYATLAR ARCHASI ===== -->
+  <section id="screen-regions" class="screen">
+    <h2 class="sec-title" data-i18n="reg.title">🗺️ Viloyatlar Archasi</h2>
+    <div class="card glass">
+      <label class="mut small" for="regionSel" data-i18n="reg.mine">Mening hududim</label>
+      <select id="regionSel">
+        <option value="">— Tanlang —</option>
+        <option value="tashkent-city">Toshkent shahri</option>
+        <option value="tashkent">Toshkent viloyati</option>
+        <option value="andijan">Andijon</option>
+        <option value="bukhara">Buxoro</option>
+        <option value="fergana">Farg'ona</option>
+        <option value="jizzakh">Jizzax</option>
+        <option value="khorezm">Xorazm</option>
+        <option value="namangan">Namangan</option>
+        <option value="navoi">Navoiy</option>
+        <option value="kashkadarya">Qashqadaryo</option>
+        <option value="karakalpakstan">Qoraqalpog'iston</option>
+        <option value="samarkand">Samarqand</option>
+        <option value="syrdarya">Sirdaryo</option>
+        <option value="surkhandarya">Surxondaryo</option>
+      </select>
+    </div>
+    <div id="regionTree" class="region-tree"></div>
+    <div id="regionList"></div>
+  </section>
+
+  <!-- ===== MENYU ===== -->
+  <section id="screen-menu" class="screen">
+    <h2 class="sec-title" data-i18n="menu.title">☰ Menyu</h2>
+    <div class="menu-grid">
+      <button data-open="letters"><i>💌</i><span data-i18n="menu.letters">Maktublar</span></button>
+      <button data-open="passport"><i>🪪</i><span data-i18n="menu.passport">Qalb Pasporti</span></button>
+      <button data-open="cats"><i>📝</i><span data-i18n="menu.cats">Test turlari</span></button>
+      <button data-open="match"><i>💞</i><span data-i18n="menu.match">Juftlik Mosligi</span></button>
+      <button data-open="capsule"><i>⏳</i><span data-i18n="menu.capsule">Vaqt Kapsulasi</span></button>
+      <button data-open="regions"><i>🗺️</i><span data-i18n="menu.regions">Viloyatlar</span></button>
+      <button data-open="settings"><i>⚙️</i><span data-i18n="menu.settings">Sozlamalar</span></button>
+      <button class="js-report"><i>🐞</i><span data-i18n="menu.report">Muammo</span></button>
+      <button data-open="admin" class="js-admin" hidden><i>👑</i><span>Admin</span></button>
+    </div>
+  </section>
+
+  <!-- ===== SOZLAMALAR ===== -->
+  <section id="screen-settings" class="screen">
+    <h2 class="sec-title" data-i18n="set.title">⚙️ Sozlamalar</h2>
+    <div class="card glass">
+      <label class="mut small" for="langSel" data-i18n="set.lang">Til</label>
+      <select id="langSel">
+        <option value="uz">O'zbekcha</option>
+        <option value="ru" disabled>Русский (tez orada)</option>
+        <option value="en" disabled>English (soon)</option>
+      </select>
+      <label class="check"><input type="checkbox" id="optMusic"> <span data-i18n="set.music">🎵 Fon musiqasi</span></label>
+      <input type="range" id="musicVol" min="0" max="100" value="40" aria-label="Ovoz balandligi">
+      <button id="btnSetTheme" class="btn" data-i18n="set.theme">🎨 Mavzuni almashtirish</button>
+    </div>
+  </section>
+
 </main>
 
 <!-- ============ PASTKI NAVIGATSIYA ============ -->
 <nav class="nav" id="nav">
-  <button data-go="home" class="on"><span class="ni">🎄</span><span>Archam</span></button>
-  <button data-go="rank"><span class="ni">👑</span><span>Reyting</span></button>
-  <button data-go="letters"><span class="ni">💌</span><span>Maktublar</span></button>
-  <button data-go="passport"><span class="ni">🪪</span><span>Pasport</span></button>
+  <button data-go="home" class="on"><span class="ni">🎄</span><span data-i18n="nav.home">Archam</span></button>
+  <button data-go="rank"><span class="ni">👑</span><span data-i18n="nav.rank">Reyting</span></button>
+  <button data-go="games"><span class="ni">🎮</span><span data-i18n="nav.games">O'yinlar</span></button>
+  <button data-go="chats"><span class="ni">💬</span><span data-i18n="nav.chat">Chat</span><i class="nbadge" hidden></i></button>
+  <button data-go="menu"><span class="ni">☰</span><span data-i18n="nav.menu">Menyu</span></button>
 </nav>
 
 <!-- ============ MODAL OYNALAR ============ -->
@@ -501,6 +703,77 @@
   </div>
 </div>
 
+<!-- Kunlik vazifalar -->
+<div id="m-quests" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <h2>🎁 Kunlik vazifalar</h2>
+    <div id="questBody"></div>
+    <button class="btn ghost" data-close>Yopish</button>
+  </div>
+</div>
+
+<!-- 18+ tasdiq -->
+<div id="m-adult" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <h2>🎭 Anonim muloqot (18+)</h2>
+    <p class="mut">Anonim chat va Radar faqat 18 yoshdan oshganlar uchun. Haqorat, tahdid, shaxsiy ma'lumot yoki pul so'rash taqiqlanadi. Har bir chatda «Bloklash» va «Shikoyat» tugmalari bor.</p>
+    <label class="check"><input type="checkbox" id="adultOk"> <span>Men 18 yoshdan oshganman va qoidalarga roziman</span></label>
+    <label class="check"><input type="checkbox" id="adultGuess" checked> <span>Meni «kimligini top» o'yiniga qo'shish</span></label>
+    <button id="adultGo" class="btn gold" disabled>Davom etish</button>
+    <button class="btn ghost" data-close>Bekor qilish</button>
+  </div>
+</div>
+
+<!-- Kimligini top -->
+<div id="m-guess" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <h2>🎯 Kimligini top</h2>
+    <div id="guessBody"></div>
+    <button class="btn ghost" data-close>Yopish</button>
+  </div>
+</div>
+
+<!-- Hadya yuborish -->
+<div id="m-gift" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <h2 data-i18n="gift.title">🎁 Hadya yuborish</h2>
+    <p class="mut" data-i18n="gift.sub">Do'stingizning archasiga ilib qo'ying.</p>
+    <div id="giftGrid" class="gift-grid">
+      <button class="gift" data-gift="doppi"><i>🧢</i><b data-i18n="gift.doppi">Oltin Do'ppi</b><span>⭐ 20</span></button>
+      <button class="gift" data-gift="lamp"><i>🪔</i><b data-i18n="gift.lamp">Sehrli Chiroq</b><span>⭐ 30</span></button>
+      <button class="gift" data-gift="dove"><i>🕊️</i><b data-i18n="gift.dove">Oq Kabutar</b><span>⭐ 25</span></button>
+      <button class="gift" data-gift="samarkand"><i>🌟</i><b data-i18n="gift.samarkand">Samarqand Yulduzi</b><span>⭐ 50</span></button>
+      <button class="gift" data-gift="heart"><i>❤️</i><b data-i18n="gift.heart">Qizil Yurak</b><span>⭐ 10</span></button>
+    </div>
+    <textarea id="giftNote" rows="2" maxlength="120" placeholder="Tilak yozing (ixtiyoriy)"></textarea>
+    <button id="giftSend" class="btn gold" disabled data-i18n="gift.send">🎁 Ilib qo'yish</button>
+    <button class="btn ghost" data-close data-i18n="common.close">Yopish</button>
+  </div>
+</div>
+
+<!-- Kunlik Baraka Qutisi -->
+<div id="m-baraka" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="sheet center">
+    <h2 data-i18n="baraka.title">🎁 Kunlik Baraka Qutisi</h2>
+    <div id="barakaBox" class="baraka-box">🎁</div>
+    <div id="barakaResult" class="glass letter" hidden></div>
+    <button id="barakaOpen" class="btn gold" data-i18n="baraka.open">✨ Qutini ochish</button>
+    <button class="btn ghost" data-close data-i18n="common.close">Yopish</button>
+  </div>
+</div>
+
+<!-- Kapsulaga maktub yozish -->
+<div id="m-capletter" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <h2 data-i18n="capl.title">⏳ Kapsulaga maktub</h2>
+    <p class="mut small" data-i18n="capl.sub">Maktub 2027-yil 1-yanvarga qadar qulflanib turadi, shundan keyin egasi o'qiy oladi.</p>
+    <textarea id="capLetterText" rows="5" maxlength="500" placeholder="Ezgu tilagingizni yozing…"></textarea>
+    <label class="check"><input type="checkbox" id="capLetterAnon"> <span data-i18n="capl.anon">Anonim yuborish</span></label>
+    <button id="capLetterSend" class="btn gold" data-i18n="capl.send">🔐 Qulflab yuborish</button>
+    <button class="btn ghost" data-close data-i18n="common.close">Bekor qilish</button>
+  </div>
+</div>
+
 <!-- Umumiy modal (JS to'ldiradi) -->
 <div id="m-generic" class="modal hidden" role="dialog" aria-modal="true">
   <div class="sheet">
@@ -516,6 +789,9 @@
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- Fon musiqasi (manba JS orqali qo'yiladi) -->
+<audio id="bgm" loop preload="none"></audio>
 
 <!-- Story rasmlari uchun yashirin canvas (1080x1920) -->
 <canvas id="storyCanvas" width="1080" height="1920" hidden></canvas>
