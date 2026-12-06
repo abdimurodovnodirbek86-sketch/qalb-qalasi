@@ -1,0 +1,101 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "users": {
+      ".read": true,
+      ".indexOn": ["invitedBy", "power"],
+      "$uid": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['name'])",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80" },
+        "photo": { ".validate": "newData.isString() && newData.val().length <= 600" },
+        "username": { ".validate": false },
+        "power": { ".validate": "newData.isNumber()" },
+        "bonus": { ".validate": "newData.isNumber()" },
+        "stars": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "streak": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "$other": { ".validate": true }
+      }
+    },
+
+    "castles": {
+      ".read": true,
+      "$uid": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['answers'])",
+        "customs": { ".validate": "newData.hasChildren() || newData.val() === null" }
+      }
+    },
+
+    "visits": {
+      ".read": true,
+      "$oid": {
+        "$vid": {
+          ".write": true,
+          ".validate": "newData.hasChildren(['score'])",
+          "name": { ".validate": "newData.isString() && newData.val().length <= 80" },
+          "photo": { ".validate": "newData.isString() && newData.val().length <= 600" },
+          "score": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+          "x": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+          "y": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+          "shape": { ".validate": "newData.isString() && newData.val().length <= 12" },
+          "color": { ".validate": "newData.isString() && newData.val().length <= 12" }
+        }
+      }
+    },
+
+    "likes": {
+      ".read": true,
+      "$oid": { "$vid": { ".write": true, ".validate": "newData.val() === true" } }
+    },
+
+    "letters": {
+      ".read": true,
+      "$oid": {
+        "$lid": {
+          ".write": true,
+          "text": { ".validate": "newData.isString() && newData.val().length <= 500" },
+          "anon": { ".validate": "newData.isBoolean()" },
+          "kind": { ".validate": "newData.isString() && newData.val().length <= 10" },
+          "revealed": { ".validate": "newData.isBoolean()" },
+          "opened": { "$uid": { ".validate": "newData.val() === true" } }
+        }
+      }
+    },
+
+    "chests": {
+      ".read": true,
+      "$pair": { "$id": { ".write": "!data.exists()", "text": { ".validate": "newData.isString() && newData.val().length <= 400" } } }
+    },
+
+    "reactions": {
+      ".read": true,
+      "$oid": { "$rid": { ".write": true, "type": { ".validate": "newData.isString() && newData.val().length <= 12" } } }
+    },
+
+    "quests": { ".read": true, "$uid": { "$date": { ".write": true } } },
+
+    "activity": {
+      ".read": true,
+      "$id": {
+        ".write": "!data.exists()",
+        ".validate": "newData.hasChildren(['text', 'time'])",
+        "text": { ".validate": "newData.isString() && newData.val().length <= 120" },
+        "time": { ".validate": "newData.isNumber()" }
+      }
+    },
+
+    "frozen": { ".read": true, ".write": false },
+
+    "banned": { ".read": false, ".write": false },
+    "private": { ".read": false, ".write": false },
+    "chats": { ".read": false, ".write": false },
+    "chatMsgs": { ".read": false, ".write": false },
+    "chatIdx": { ".read": false, ".write": false },
+    "pairIdx": { ".read": false, ".write": false },
+    "blocks": { ".read": false, ".write": false },
+    "reports": { ".read": false, ".write": false }
+  }
+}
