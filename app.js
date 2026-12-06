@@ -131,6 +131,8 @@ async function updatePower(oid) {
 const getQs = cs => {
   const a = QS.map((q, k) => ({ q: q.q, o: q.o, a: cs.answers[k] }));
   if (cs.custom) a.push({ q: cs.custom.q, o: cs.custom.o, a: cs.custom.a });
+  const ca = cs.cat && cs.catAns && cs.catAns[cs.cat];
+  if (ca && CATQ[cs.cat]) CATQ[cs.cat].forEach((q, i) => { if (ca[i] !== undefined) a.push({ q: q.q, o: q.o, a: ca[i] }); });
   (cs.customs || []).forEach(c => a.push({ q: c.q, o: c.o, a: c.a }));
   return a;
 };
@@ -446,6 +448,7 @@ async function saveTree() {
   const o = [$('#co0').value.trim(), $('#co1').value.trim(), $('#co2').value.trim()].filter(Boolean);
   const cs = { answers: SA, createdAt: Date.now() };
   if (cur && cur.own && cur.cs && cur.cs.customs) cs.customs = cur.cs.customs;
+  if (cur && cur.own && cur.cs && cur.cs.cat) { cs.cat = cur.cs.cat; if (cur.cs.catAns) cs.catAns = cur.cs.catAns; }
   if (cq && o.length >= 2) cs.custom = { q: cq, o, a: Math.min(parseInt($('#ca').value, 10), o.length - 1) };
   show('loading');
   await D.p('castles/' + me.id, cs);
@@ -1812,11 +1815,116 @@ async function socialInit() {
   if (cid) openChat(cid);
 }
 
-bind();
-bindAdmin();
-bindNextgen();
-bindViral();
-bindRetention();
-bindSocial();
-setTheme(getTheme());
-init().then(afterInit).then(nextgenInit).then(viralInit).then(retentionInit).then(socialInit);
+/* =====================================================
+   V3 BLOKI: kategoriyalar, juftlik mosligi, hadya, baraka,
+   kapsula, viloyatlar, o'yinlar, musiqa, til tizimi
+   ===================================================== */
+const sleepMs = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- 0) Til tizimi (i18n) ---------- */
+// Rus va ingliz tilini shu tuzilmada qo'shish mumkin: LOCALES.ru = { 'nav.home': 'Моё дерево', ... }
+const LOCALES = { uz: {} };
+const getLang = () => { try { return localStorage.getItem('qa_lang') || 'uz'; } catch (e) { return 'uz'; } };
+const t = (key, fb) => ((LOCALES[getLang()] || {})[key]) || fb || key;
+function applyI18n(lang) {
+  const d = LOCALES[lang] || {};
+  document.documentElement.dataset.lang = lang; document.documentElement.lang = lang;
+  $$('[data-i18n]').forEach(el => { if (d[el.dataset.i18n] !== undefined) el.textContent = d[el.dataset.i18n]; });
+  $$('[data-i18n-aria]').forEach(el => { if (d[el.dataset.i18nAria] !== undefined) el.setAttribute('aria-label', d[el.dataset.i18nAria]); });
+}
+
+/* ---------- 1) Fon musiqasi (Web Audio: fayl ham, litsenziya ham kerak emas) ---------- */
+const MUSIC_SCALES = {
+  night: { chords: [[220, 261.63, 329.63], [174.61, 220, 261.63], [261.63, 329.63, 392], [196, 246.94, 293.66]], bell: [523.25, 587.33, 659.25, 783.99, 880], wave: 'sine', dur: 4.2 },
+  sakura: { chords: [[293.66, 329.63, 440], [246.94, 293.66, 369.99], [220, 293.66, 329.63], [329.63, 440, 493.88]], bell: [587.33, 659.25, 739.99, 880, 987.77], wave: 'triangle', dur: 4.6 },
+  neon: { chords: [[196, 246.94, 293.66], [220, 277.18, 329.63], [174.61, 220, 277.18], [185, 233.08, 277.18]], bell: [392, 466.16, 554.37, 698.46, 783.99], wave: 'sawtooth', dur: 3.6 }
+};
+const Music = {
+  ctx: null, master: null, on: false, vol: .4, timer: null, step: 0,
+  init() {
+    try { this.vol = parseFloat(localStorage.getItem('qa_vol') || '.4'); this.on = localStorage.getItem('qa_music') === '1'; } catch (e) {}
+    const wasOn = this.on; this.on = false; this.ui();
+    if (wasOn) { const go = () => { this.start(); window.removeEventListener('pointerdown', go); }; window.addEventListener('pointerdown', go); }
+  },
+  ui() { const b = $('#btnMusic'); if (b) b.classList.toggle('on', this.on); const o = $('#optMusic'); if (o) o.checked = this.on; const v = $('#musicVol'); if (v) v.value = Math.round(this.vol * 100); },
+  start() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return toast("Brauzer musiqani qo'llamaydi");
+      this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.gain.value = this.vol * .35;
+      const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1100;
+      const dl = this.ctx.createDelay(1); dl.delayTime.value = .38;
+      const fb = this.ctx.createGain(); fb.gain.value = .35;
+      dl.connect(fb); fb.connect(dl);
+      this.master.connect(lp); lp.connect(this.ctx.destination); lp.connect(dl); dl.connect(this.ctx.destination);
+    }
+    this.ctx.resume(); this.on = true; this.save(); this.ui();
+    clearTimeout(this.timer); this.step = 0; this.tick();
+  },
+  tick() {
+    if (!this.on) return;
+    const sc = MUSIC_SCALES[document.body.dataset.theme] || MUSIC_SCALES.night;
+    const now = this.ctx.currentTime, ch = sc.chords[this.step++ % sc.chords.length];
+    ch.forEach((f, i) => this.note(f, now + i * .08, sc.dur * 1.05, sc.wave, .5));
+    for (let k = 0; k < 3; k++) if (Math.random() < .7) this.note(sc.bell[Math.floor(Math.random() * sc.bell.length)], now + .6 + k * (sc.dur / 3) + Math.random() * .4, 2.2, 'sine', .22);
+    this.timer = setTimeout(() => this.tick(), sc.dur * 1000);
+  },
+  note(f, at, dur, wave, amp) {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = wave; o.frequency.value = f;
+    g.gain.setValueAtTime(0, at);
+    g.gain.linearRampToValueAtTime(amp * .3, at + Math.min(1.2, dur * .3));
+    g.gain.exponentialRampToValueAtTime(.0001, at + dur);
+    o.connect(g); g.connect(this.master); o.start(at); o.stop(at + dur + .1);
+  },
+  stop() { clearTimeout(this.timer); this.on = false; if (this.ctx) this.ctx.suspend(); this.save(); this.ui(); },
+  toggle() { if (this.on) this.stop(); else this.start(); },
+  setVol(v) { this.vol = v; if (this.master) this.master.gain.value = v * .35; try { localStorage.setItem('qa_vol', String(v)); } catch (e) {} },
+  save() { try { localStorage.setItem('qa_music', this.on ? '1' : '0'); } catch (e) {} }
+};
+document.addEventListener('visibilitychange', () => { if (Music.ctx && Music.on) { if (document.hidden) Music.ctx.suspend(); else Music.ctx.resume(); } });
+
+/* ---------- 2) Test kategoriyalari ---------- */
+const CATS = {
+  lovers: ['❤️', 'Juftliklar uchun'], match: ['💞', 'Juftlik Mosligi'], family: ['🏡', 'Oila'], friends: ['🤝', "Chin do'stlar"],
+  girls: ['👯‍♀️', 'Dugonalar siri'], classmates: ['🎓', 'Sinfdosh va kursdoshlar'], secret: ['🤫', 'Maxfiy savollar'], funny: ['😂', 'Kulgili test']
+};
+// Har bir kategoriya: 10 ta asosiy savoldan keyin qo'shiladigan 5 ta mavzuli savol
+const CATQ = {
+  lovers: [
+    { q: "Sevgilingiz bilan eng yoqimli lahza qaysi?", o: ["Birga choy ichish", "Sayr qilish", "Telefonda gaplashish", "Kutilmagan sovg'a"] },
+    { q: "Sadoqat sizningcha nima?", o: ["Har doim rost gapirish", "Qiyin damda yonida bo'lish", "Boshqalarga qaramaslik", "Va'daga vafo"] },
+    { q: "Janjaldan keyin kim birinchi yarashadi?", o: ["Men", "U", "Ikkalamiz", "Vaqt hal qiladi"] },
+    { q: "Sevgini qanday ko'rsatasiz?", o: ["So'z bilan", "Sovg'a bilan", "G'amxo'rlik bilan", "Vaqt ajratib"] },
+    { q: "Kelajakdagi orzuyingiz?", o: ["Katta to'y", "Tinch oila", "Birga sayohatlar", "Ko'p farzand"] }
+  ],
+  family: [
+    { q: "Oilada eng ko'p kim bilan gaplashasiz?", o: ["Onam", "Otam", "Aka-uka", "Opa-singil"] },
+    { q: "Oila dasturxonida eng sevimli taom?", o: ["Palov", "Manti", "Sho'rva", "Somsa"] },
+    { q: "Bayramda eng yoqimli narsa?", o: ["Hamma yig'ilishi", "Sovg'alar", "Mazali taomlar", "Kattalar duosi"] },
+    { q: "Oilangizning eng katta qadriyati?", o: ["Hurmat", "Mehr-oqibat", "Halollik", "Birdamlik"] },
+    { q: "Bolaligingizda qaysi o'yin sevimli edi?", o: ["Yashirinmachoq", "Oshiq", "Futbol", "Qo'g'irchoq yoki mashinalar"] }
+  ],
+  friends: [
+    { q: "Do'stingizga qanday yordam berasiz?", o: ["Doim tinglayman", "Pul bilan", "Maslahat bilan", "Birga ishlashib"] },
+    { q: "Do'st sifatida kuchli tomoningiz?", o: ["Sodiqlik", "Hazilkashlik", "Sir saqlash", "Doim yonida bo'lish"] },
+    { q: "Do'stlar bilan eng yaxshi dam olish?", o: ["Choyxona", "Tabiat", "Kino", "O'yin kechasi"] },
+    { q: "Do'st xato qilsa nima qilasiz?", o: ["Ochiq aytaman", "Kechiraman", "Tushuntiraman", "Jim turaman"] },
+    { q: "Eng esda qolgan do'stlik xotirasi?", o: ["Sayohat", "Maktab yillari", "Qiyin kun", "Bayram"] }
+  ],
+  girls: [
+    { q: "Dugonalar bilan nima haqida ko'p gaplashasiz?", o: ["Orzular", "Kulgili voqealar", "Sirlar", "Moda va go'zallik"] },
+    { q: "Dugonangizning siri sizda qanchalik xavfsiz?", o: ["Qabrgacha", "Ishonchli", "Ba'zan aytib qo'yaman", "Aytmayman, lekin kulib yuboraman"] },
+    { q: "Birga qaysi joyga borishni xohlaysiz?", o: ["Kafe", "Park", "Do'kon", "Sayohat"] },
+    { q: "Dugonangiz sizga eng ko'p nima deydi?", o: ["«Sen eng yaxshisan»", "«Ehtiyot bo'l»", "«Hammasini aytib ber»", "«Kulgi qilma»"] },
+    { q: "Eng yaxshi dugonalik fazilati?", o: ["Samimiylik", "Rashk qilmaslik", "Sir saqlash", "Doim qo'llab-quvvatlash"] }
+  ],
+  classmates: [
+    { q: "Maktab yoki universitetda eng yoqqan fan?", o: ["Matematika", "Adabiyot", "Tarix", "Sport"] },
+    { q: "Eng esda qolgan dars lahzasi?", o: ["Dars qoldirish", "Imtihon", "Tanaffus", "Sinf sayohati"] },
+    { q: "Sinfdoshlar orasida siz kim edingiz?", o: ["Faol", "Sokin", "Hazilkash", "A'lochi"] },
+    { q: "O'qituvchining qaysi gapi esingizda?", o: ["Maqtovi", "Tanbehi", "Maslahati", "Hazili"] },
+    { q: "Sinfdoshlar bilan qayta uchrashsangiz?", o: ["Hammasini quchoqlayman", "Eski xotiralarni eslayman", "Suratga tushamiz", "Choyxonaga boramiz"] }
+  ],
+  secret: [
+    { q: "Hech kimga aytmagan orzuyingiz?", o: ["Mashhur bo'lish", "Juda boy bo'lish", "Dunyo bo'ylab yurish", "Yangi ha
