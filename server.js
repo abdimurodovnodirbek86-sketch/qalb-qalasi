@@ -51,6 +51,15 @@ bot.start(async ctx => {
   if (pl.startsWith('ref_')) {
     q = '?ref=' + pl.slice(4);
     text = "💫 Do'stingiz sizni o'z qal'asiga taklif qildi!\n\nQal'aga kirib, uni qanchalik taniysiz — sinab ko'ring 👇";
+  } else if (pl.startsWith('match_')) {
+    q = '?match=' + pl.slice(6).replace(/[^A-Za-z0-9]/g, '');
+    text = "💞 Juftingiz sizni <b>moslik testiga</b> taklif qildi! Ochib, javob bering 👇";
+  } else if (pl.startsWith('mys_')) {
+    q = '?mys=' + pl.slice(4).replace(/[^A-Za-z0-9]/g, '');
+    text = "🎭 Do'stingiz sizni <b>Sirli Mehmon</b> o'yiniga chaqirmoqda! 👇";
+  } else if (pl.startsWith('race_')) {
+    q = '?race=' + pl.slice(5).replace(/[^A-Za-z0-9]/g, '');
+    text = "🐎 Do'stingiz sizni <b>Tulpor Poygasiga</b> chaqirmoqda! 👇";
   } else if (pl.startsWith('u_')) {
     const rest = pl.slice(2), cut = rest.indexOf('_');
     const owner = rest.slice(0, cut), letter = rest.slice(cut + 1);
@@ -436,7 +445,7 @@ app.post('/api/freeze', async (req, res) => {
     if (n >= 3) return res.json({ ok: false, error: 'Bugungi 3 ta limit tugadi', left: 0 });
     if (cur && cur.until > Date.now()) return res.json({ ok: false, error: 'Bu archa allaqachon muzlatilgan', left: 3 - n });
     const name = [user.first_name, user.last_name].filter(Boolean).join(' ') || 'Kimdir';
-    await db('PUT', 'frozen/' + tree, { by: id, name, time: Date.now(), until: Date.now() + 24 * 3600e3 });
+    await db('PUT', 'frozen/' + tree, { by: id, name, time: Date.now(), until: Date.now() + 3600e3 });
     await db('PATCH', 'users/' + id, { freezeDay: day, freezeN: n + 1 });
     bot.telegram.sendMessage(tree, `❄️ <b>${esc(name)}</b> sizning archangizni muzlatib qo'ydi! Eritish uchun kiring!`, { parse_mode: 'HTML', ...openBtn('🔥 Eritish uchun kirish') }).catch(() => {});
     logAct(`❄️ ${name.split(' ')[0]} ${String(owner.name || '').split(' ')[0]}ning archasini muzlatdi`);
@@ -757,6 +766,338 @@ setTimeout(async () => {
     }
   } catch (e) {}
 }, 8000);
+
+/* ===== V3 (server): hadya, baraka, kapsula, moslik, o'yinlar ===== */
+const UNLOCK_AT = Date.UTC(2026, 11, 31, 19, 0, 0);          // 2027-01-01 00:00 (Toshkent)
+const GIFT_DEF = {
+  doppi: { e: '🧢', n: "Oltin Do'ppi", c: 20 }, lamp: { e: '🪔', n: 'Sehrli Chiroq', c: 30 }, dove: { e: '🕊️', n: 'Oq Kabutar', c: 25 },
+  samarkand: { e: '🌟', n: 'Samarqand Yulduzi', c: 50 }, heart: { e: '❤️', n: 'Qizil Yurak', c: 10 }
+};
+const CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newCode = () => Array.from(crypto.randomBytes(6), b => CODE_CH[b % CODE_CH.length]).join('');
+const cleanCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+const tgName = u => [u.first_name, u.last_name].filter(Boolean).join(' ') || 'Foydalanuvchi';
+const first1 = n => String(n || '').split(' ')[0];
+const tell = (to, text, btn, q) => bot.telegram.sendMessage(to, text, { parse_mode: 'HTML', ...openBtn(btn || '🎄 Ochish', q) }).catch(() => {});
+
+/* --- 1) Hadya yuborish (yulduz serverda yechiladi) --- */
+app.post('/api/gift/send', needAuth, wrap(async (req, res) => {
+  const uid = req.uid, to = cleanId(req.body.to), def = GIFT_DEF[req.body.type];
+  if (!def || !to || to === uid) return res.json({ ok: false, error: "Noto'g'ri so'rov" });
+  if (limited('gift' + uid, 12, 3600e3)) return res.json({ ok: false, error: 'Soatiga 12 ta hadya yuborish mumkin' });
+  const [me, owner] = await Promise.all([db('GET', 'users/' + uid), db('GET', 'users/' + to)]);
+  if (!owner) return res.json({ ok: false, error: 'Archa topilmadi' });
+  const stars = (me && me.stars) || 0;
+  if (stars < def.c) return res.json({ ok: false, error: `Yulduz yetmaydi: ${stars}/${def.c} ⭐` });
+  const name = (me && me.name) || tgName(req.tg), note = cleanText(req.body.note).slice(0, 120), bonus = Math.floor(def.c / 2);
+  await Promise.all([
+    db('PATCH', 'users/' + uid, { stars: stars - def.c }),
+    db('POST', 'gifts/' + to, { type: req.body.type, from: uid, fromName: name, note, time: Date.now() }),
+    db('PATCH', 'users/' + to, { bonus: (owner.bonus || 0) + bonus, power: (owner.power || 0) + bonus })
+  ]);
+  tell(to, `🎁 <b>${esc(name)}</b> sizning archangizga ${def.e} <b>${esc(def.n)}</b> sovg'a qildi!${note ? `\n«${esc(note)}»` : ''}`, '🎄 Archamni ko\'rish');
+  logAct(`${def.e} ${first1(name)} ${first1(owner.name)}ning archasiga sovg'a qildi`);
+  res.json({ ok: true, stars: stars - def.c });
+}));
+
+/* --- 2) Kunlik Baraka Qutisi --- */
+const WISDOM = [
+  "Yaxshi so'z — jon ozig'i.", "Ilm — eng katta boylik.", "Birlashgan o'zar, bo'linganni bo'ri yer.", "Mehnat qilsang, mehr topasan.",
+  "Do'st qiyinchilikda bilinadi.", "Sabr tagi — sariq oltin.", "Halol luqma — barakali.", "Ona duosi — olamga baraka.",
+  "Yaxshilik qil, daryoga tashla.", "Tilak qalbdan bo'lsa, ijobat bo'lur.", "Bir kunlik mehmon — otangdek aziz.", "Qo'shni haqqi — Tangri haqqi.",
+  "Bugungi tabassum — ertangi baxt urug'i.", "Oq yo'l, omad va salomatlik tilayman!"
+];
+const DECOR_IDS = { garland: 'Oltin girlyanda', bells: "Sehrli qo'ng'iroqlar" };
+app.get('/api/baraka/status', needAuth, wrap(async (req, res) => {
+  const log = (await db('GET', 'barakaLog/' + req.uid)) || {};
+  res.json({ ok: true, canOpen: log.last !== todayTk() });
+}));
+app.post('/api/baraka/open', needAuth, wrap(async (req, res) => {
+  const uid = req.uid, log = (await db('GET', 'barakaLog/' + uid)) || {};
+  if (log.last === todayTk()) return res.json({ ok: false, error: 'Bugun allaqachon ochgansiz. Ertaga keling' });
+  const u = (await db('GET', 'users/' + uid)) || {}, owned = u.decors || {}, free = Object.keys(DECOR_IDS).filter(k => !owned[k]);
+  const roll = Math.random();
+  let out;
+  if (roll < .2 && free.length) {
+    const d = free[Math.floor(Math.random() * free.length)];
+    await db('PUT', `users/${uid}/decors/${d}`, true);
+    out = { kind: 'decor', title: `Noyob bezak: ${DECOR_IDS[d]}!`, text: 'Archangizga qo\'shildi, uni hamma ko\'radi ✨' };
+  } else if (roll < .5) {
+    await db('PATCH', 'users/' + uid, { bonus: (u.bonus || 0) + 100, power: (u.power || 0) + 100 });
+    out = { kind: 'points', title: '+100 ball!', text: "Baraka qutisi sizga 100 ball hadya qildi." };
+  } else {
+    out = { kind: 'wisdom', title: 'Bugungi hikmat', text: '«' + WISDOM[Math.floor(Math.random() * WISDOM.length)] + '»' };
+  }
+  await db('PUT', 'barakaLog/' + uid, { last: todayTk() });
+  res.json({ ok: true, ...out });
+}));
+
+/* --- 3) 2027 Vaqt Kapsulasi (matnlar faqat sana kelgach ochiladi) --- */
+app.get('/api/capsule/me', needAuth, wrap(async (req, res) => {
+  const [cap, mail] = await Promise.all([db('GET', 'capsule/' + req.uid), db('GET', 'capsuleMail/' + req.uid)]);
+  const open = Date.now() >= UNLOCK_AT;
+  const items = await Promise.all(Object.values(mail || {}).sort((a, b) => (b.time || 0) - (a.time || 0)).map(async m => {
+    let name = '';
+    if (open && !m.anon) name = ((await db('GET', 'users/' + m.from)) || {}).name || '';
+    return { anon: !!m.anon, name, locked: !open, text: open ? m.text : null };
+  }));
+  res.json({ ok: true, wish: cap ? cap.wish : '', locked: !open, mail: items });
+}));
+app.post('/api/capsule/save', needAuth, wrap(async (req, res) => {
+  const text = cleanText(req.body.text).slice(0, 500);
+  if (text.length < 3) return res.json({ ok: false, error: 'Niyatingizni yozing' });
+  const old = (await db('GET', 'capsule/' + req.uid)) || {};
+  await db('PUT', 'capsule/' + req.uid, { wish: text, unlockAt: UNLOCK_AT, createdAt: old.createdAt || Date.now() });
+  res.json({ ok: true });
+}));
+app.post('/api/capsule/letter', needAuth, wrap(async (req, res) => {
+  const uid = req.uid, to = cleanId(req.body.to), text = cleanText(req.body.text).slice(0, 500);
+  if (!to || to === uid || text.length < 3) return res.json({ ok: false, error: "Noto'g'ri so'rov" });
+  if (limited('capl' + uid, 10, 24 * 3600e3)) return res.json({ ok: false, error: 'Kunlik limit tugadi' });
+  if (!(await db('GET', 'users/' + to))) return res.json({ ok: false, error: 'Foydalanuvchi topilmadi' });
+  const mail = (await db('GET', 'capsuleMail/' + to)) || {};
+  if (Object.values(mail).filter(m => m.from === uid).length >= 3) return res.json({ ok: false, error: "Bu kapsulaga 3 tadan ko'p maktub yozib bo'lmaydi" });
+  await db('POST', 'capsuleMail/' + to, { from: uid, anon: !!req.body.anon, text, time: Date.now(), unlockAt: UNLOCK_AT });
+  tell(to, "🔒 Kimdir sizning <b>2027 Vaqt Kapsulangizga</b> maktub qoldirdi! U yangi yilda ochiladi ⏳", '🎄 Kapsulamni ko\'rish');
+  res.json({ ok: true });
+}));
+
+/* --- 4) Juftlik Mosligi (ikki tomonlama, javoblar faqat serverda) --- */
+function dimsOf(a, b) {
+  const s = [0, 0, 0]; let n = 0;
+  for (let q = 0; q < QW.length; q++) {
+    const x = QW[q][a[q]], y = QW[q][b[q]]; if (!x || !y) continue;
+    for (let d = 0; d < 3; d++) s[d] += 1 - Math.abs(x[d] - y[d]) / 3;
+    n++;
+  }
+  return s.map(v => Math.round(v / (n || 1) * 100));
+}
+function matchText(pct, dims) {
+  const names = ['sadoqat', 'sirli olam', 'mehr'];
+  const best = dims.indexOf(Math.max(...dims)), low = dims.indexOf(Math.min(...dims));
+  const head = pct >= 90 ? "Siz ikkingiz — qalblari bir ohangda uradigan juftlik!" : pct >= 75 ? "Juda yaxshi moslik: bir-biringizni yaxshi tushunasiz." : pct >= 60 ? "Yaxshi asos bor: farqlaringiz bir-biringizni to'ldiradi." : "Siz turlichasiz, aynan shu sizni qiziq qiladi!";
+  return `${head} Eng kuchli tomoningiz — ${names[best]} (${dims[best]}%).${best !== low ? ` ${names[low]} borasida ko'proq suhbatlashsangiz, yanada yaqinlashasiz.` : ''}`;
+}
+async function aiMatchText(pct, dims, fallback) {      // ANTHROPIC_API_KEY bo'lsa, Claude yozadi; bo'lmasa tayyor matn
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) return fallback;
+  try {
+    const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 8000);
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', signal: ac.signal,
+      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({
+        model: 'claude-haiku-5-5', max_tokens: 160,
+        messages: [{ role: 'user', content: `Ikki kishining moslik natijasi: ${pct}%. Sadoqat ${dims[0]}%, sirli olam ${dims[1]}%, mehr ${dims[2]}%. O'zbek tilida, iliq va hurmatli ohangda, 2 ta qisqa gapdan iborat izoh yoz. Hech qanday sarlavha yoki emoji kerak emas.` }]
+      })
+    });
+    clearTimeout(tm);
+    const j = await r.json(), t = j && j.content && j.content[0] && j.content[0].text;
+    return t ? String(t).trim().slice(0, 300) : fallback;
+  } catch (e) { return fallback; }
+}
+async function matchView(uid, code) {
+  const p = await db('GET', 'matchPairs/' + code);
+  if (!p || (p.a !== uid && p.b !== uid)) return null;
+  const other = p.a === uid ? p.b : p.a, mine = p.a === uid ? p.answersA : p.answersB, theirs = p.a === uid ? p.answersB : p.answersA;
+  let partner = null;
+  if (other) { const u = (await db('GET', 'users/' + other)) || {}; partner = { name: u.name || 'Juftingiz', photo: u.photo || '' }; }
+  const state = !other ? 'wait_partner' : p.done ? 'done' : !mine ? 'wait_me' : !theirs ? 'wait_other' : 'wait_other';
+  return { code, partner, state, pct: p.pct, ai: p.ai };
+}
+app.post('/api/match/create', needAuth, wrap(async (req, res) => {
+  if (limited('mcreate' + req.uid, 10, 24 * 3600e3)) return res.json({ ok: false, error: 'Kunlik limit tugadi' });
+  const code = newCode();
+  await db('PUT', 'matchPairs/' + code, { a: req.uid, createdAt: Date.now() });
+  await db('PUT', 'matchInvites/' + req.uid, code);
+  res.json({ ok: true, code });
+}));
+app.post('/api/match/join', needAuth, wrap(async (req, res) => {
+  const code = cleanCode(req.body.code), p = code ? await db('GET', 'matchPairs/' + code) : null;
+  if (!p) return res.json({ ok: false, error: 'Havola eskirgan yoki noto\'g\'ri' });
+  if (p.a === req.uid) { await db('PUT', 'matchInvites/' + req.uid, code); return res.json({ ok: true, code }); }
+  if (p.b && p.b !== req.uid) return res.json({ ok: false, error: 'Bu havola allaqachon band' });
+  if (!p.b) { await db('PATCH', 'matchPairs/' + code, { b: req.uid }); tell(p.a, "💞 Juftingiz moslik testiga qo'shildi! Endi javoblaringizni belgilang 👇", '💞 Testni ochish', '?match=' + code); }
+  await db('PUT', 'matchInvites/' + req.uid, code);
+  res.json({ ok: true, code });
+}));
+app.get('/api/match/mine', needAuth, wrap(async (req, res) => {
+  const code = await db('GET', 'matchInvites/' + req.uid);
+  res.json({ ok: true, pair: code ? await matchView(req.uid, code) : null });
+}));
+app.post('/api/match/answer', needAuth, wrap(async (req, res) => {
+  const uid = req.uid, code = cleanCode(req.body.code), ans = req.body.answers;
+  if (!Array.isArray(ans) || ans.length !== QW.length || !ans.every(v => Number.isInteger(v) && v >= 0 && v <= 3)) return res.json({ ok: false, error: "Javoblar noto'g'ri" });
+  const p = await db('GET', 'matchPairs/' + code);
+  if (!p || !p.b || (p.a !== uid && p.b !== uid)) return res.json({ ok: false, error: 'Juft hali qo\'shilmagan' });
+  const key = p.a === uid ? 'answersA' : 'answersB';
+  if (p[key]) return res.json({ ok: false, error: 'Siz allaqachon javob bergansiz' });
+  p[key] = ans; await db('PATCH', 'matchPairs/' + code, { [key]: ans });
+  if (p.answersA && p.answersB) {
+    const pct = compat(p.answersA, p.answersB), dims = dimsOf(p.answersA, p.answersB), ai = await aiMatchText(pct, dims, matchText(pct, dims));
+    await db('PATCH', 'matchPairs/' + code, { pct, ai, done: true });
+    const other = p.a === uid ? p.b : p.a;
+    tell(other, `💞 Moslik natijasi tayyor: <b>${pct}%</b>! Ko'rish uchun kiring 👇`, '💞 Natijani ko\'rish', '?match=' + code);
+    logAct(`💞 Bir juftlik moslik testini tugatdi: ${pct}%`);
+  }
+  res.json({ ok: true });
+}));
+
+/* --- 5) Mini-o'yinlar: xonalar server xotirasida (2-3 soatdan keyin o'chadi) --- */
+const MYS_Q = [
+  { q: "Dam olish kuni nima qilasiz?", o: ["Uxlayman", "Do'stlar bilan chiqaman", "Kino ko'raman", "Sayr qilaman"] },
+  { q: "Eng sevimli taomingiz?", o: ["Palov", "Manti", "Lag'mon", "Somsa"] },
+  { q: "Qaysi fasl yoqadi?", o: ["Bahor", "Yoz", "Kuz", "Qish"] },
+  { q: "Kechikish haqida nima deysiz?", o: ["Doim vaqtida", "Ba'zan kechikaman", "Tez-tez kechikaman", "Hech qachon vaqtida emas"] },
+  { q: "Eng katta orzuyingiz?", o: ["Sayohat", "Katta oila", "Biznes", "Mashhurlik"] },
+  { q: "Qaysi hayvon sizga o'xshaydi?", o: ["Mushuk", "Ot", "Burgut", "Ayiq"] },
+  { q: "Telefon qancha vaqt qo'lingizda?", o: ["1-2 soat", "3-5 soat", "6+ soat", "Hisobsiz"] },
+  { q: "Sevimli kunlik odatingiz?", o: ["Ertalabki choy", "Kechki sayr", "Musiqa tinglash", "Kitob o'qish"] }
+];
+const mysRooms = new Map(), raceRooms = new Map(), roomOf = new Map();
+const freshCode = m => { let c; do { c = newCode(); } while (m.has(c)); return c; };
+function leaveRoom(uid) {
+  const k = roomOf.get(uid); if (!k) return; roomOf.delete(uid);
+  const room = (k[0] === 'm' ? mysRooms : raceRooms).get(k.slice(1)); if (!room) return;
+  room.players.delete(uid);
+  if (!room.players.size) (k[0] === 'm' ? mysRooms : raceRooms).delete(room.code);
+  else if (room.host === uid) room.host = room.players.keys().next().value;
+}
+function joinRoom(kind, room, req) {
+  leaveRoom(req.uid);
+  room.players.set(req.uid, { name: tgName(req.tg), photo: req.tg.photo_url || '', pos: 0 });
+  roomOf.set(req.uid, (kind === 'mys' ? 'm' : 'r') + room.code);
+}
+const playersOf = (room, uid) => [...room.players.entries()].map(([id, p]) => ({ id, name: p.name, photo: p.photo, me: id === uid, pos: p.pos || 0 }));
+
+app.post('/api/mys/create', needAuth, wrap(async (req, res) => {
+  if (limited('mysc' + req.uid, 10, 3600e3)) return res.json({ ok: false, error: "Soatiga 10 ta xona ochish mumkin" });
+  const room = { code: freshCode(mysRooms), host: req.uid, players: new Map(), state: 'lobby', mystery: null, qs: [], i: 0, feed: [], guesses: new Map(), t: Date.now() };
+  mysRooms.set(room.code, room); joinRoom('mys', room, req);
+  res.json({ ok: true, code: room.code });
+}));
+app.post('/api/mys/join', needAuth, wrap(async (req, res) => {
+  const room = mysRooms.get(cleanCode(req.body.code));
+  if (!room) return res.json({ ok: false, error: 'Xona topilmadi' });
+  if (!room.players.has(req.uid)) {
+    if (room.state !== 'lobby') return res.json({ ok: false, error: "O'yin allaqachon boshlangan" });
+    if (room.players.size >= 12) return res.json({ ok: false, error: "Xona to'lgan" });
+    joinRoom('mys', room, req);
+  }
+  res.json({ ok: true, code: room.code });
+}));
+app.post('/api/mys/start', needAuth, wrap(async (req, res) => {
+  const room = mysRooms.get(cleanCode(req.body.code));
+  if (!room || room.host !== req.uid || room.state !== 'lobby') return res.json({ ok: false, error: "Boshlab bo'lmaydi" });
+  if (room.players.size < 3) return res.json({ ok: false, error: 'Kamida 3 o\'yinchi kerak' });
+  const ids = [...room.players.keys()];
+  room.mystery = ids[Math.floor(Math.random() * ids.length)];
+  room.qs = shuffle(MYS_Q).slice(0, 5); room.i = 0; room.feed = []; room.state = 'ask';
+  res.json({ ok: true });
+}));
+app.post('/api/mys/answer', needAuth, wrap(async (req, res) => {
+  const room = mysRooms.get(cleanCode(req.body.code));
+  if (!room || room.state !== 'ask' || room.mystery !== req.uid) return res.json({ ok: false, error: 'Hozir javob berib bo\'lmaydi' });
+  const q = room.qs[room.i], pick = parseInt(req.body.pick, 10);
+  if (!q || !(pick >= 0 && pick < q.o.length)) return res.json({ ok: false, error: "Noto'g'ri tanlov" });
+  room.feed.push({ q: q.q, a: q.o[pick] }); room.i++;
+  if (room.i >= room.qs.length) { room.state = 'guess'; room.tGuess = Date.now(); }
+  res.json({ ok: true });
+}));
+function mysFinish(room) {
+  const winners = [...room.guesses.entries()].filter(([, p]) => p === room.mystery).map(([id]) => room.players.get(id) ? room.players.get(id).name : '');
+  room.state = 'end'; room.result = { mystery: { name: room.players.get(room.mystery) ? room.players.get(room.mystery).name : 'Mehmon' }, winners };
+}
+app.post('/api/mys/guess', needAuth, wrap(async (req, res) => {
+  const room = mysRooms.get(cleanCode(req.body.code)), pick = cleanId(req.body.pick);
+  if (!room || room.state !== 'guess' || room.mystery === req.uid || room.guesses.has(req.uid) || !room.players.has(pick)) return res.json({ ok: false, error: "Taxmin qabul qilinmadi" });
+  room.guesses.set(req.uid, pick);
+  if (room.guesses.size >= room.players.size - 1) mysFinish(room);
+  res.json({ ok: true });
+}));
+app.get('/api/mys/get', needAuth, wrap(async (req, res) => {
+  const room = mysRooms.get(cleanCode(req.query.code));
+  if (!room || !room.players.has(req.uid)) return res.json({ ok: false, error: 'Xona topilmadi' });
+  if (room.state === 'guess' && Date.now() - room.tGuess > 60000) mysFinish(room);   // 60 soniyadan keyin avtomatik tugaydi
+  const isM = room.mystery === req.uid, q = room.qs[room.i];
+  res.json({
+    ok: true, code: room.code, state: room.state, host: room.host === req.uid, players: playersOf(room, req.uid),
+    me: { role: room.state === 'lobby' ? null : isM ? 'mystery' : 'seeker' }, feed: room.feed,
+    round: room.state === 'ask' && isM && q ? { i: room.i, total: room.qs.length, q: { q: q.q, o: q.o }, answered: false } : null,
+    guessed: room.guesses.has(req.uid), result: room.state === 'end' ? room.result : undefined
+  });
+}));
+app.post('/api/mys/leave', needAuth, wrap(async (req, res) => { leaveRoom(req.uid); res.json({ ok: true }); }));
+
+/* --- Tulpor Poygasi --- */
+const RACE_FINISH = 7, RACE_DUR = 12000;
+function raceAdvance(room) {
+  const now = Date.now();
+  while (room.state === 'play' && now >= room.qEnd) {
+    room.qi++;
+    if (room.qi >= room.qs.length) { raceEnd(room); break; }
+    room.qEnd += RACE_DUR; if (room.qEnd < now) room.qEnd = now + RACE_DUR; room.answers = new Map();
+  }
+}
+function raceEnd(room) {
+  room.state = 'end';
+  if (!room.winner) { const best = [...room.players.entries()].sort((a, b) => b[1].pos - a[1].pos)[0]; room.winner = best ? { id: best[0], name: best[1].name } : null; }
+}
+app.post('/api/race/create', needAuth, wrap(async (req, res) => {
+  if (limited('racec' + req.uid, 10, 3600e3)) return res.json({ ok: false, error: "Soatiga 10 ta poyga ochish mumkin" });
+  const max = Math.min(6, Math.max(2, parseInt(req.body.max, 10) || 4));
+  const room = { code: freshCode(raceRooms), host: req.uid, max, players: new Map(), state: 'lobby', qs: [], qi: 0, qEnd: 0, answers: new Map(), winner: null, t: Date.now() };
+  raceRooms.set(room.code, room); joinRoom('race', room, req);
+  res.json({ ok: true, code: room.code });
+}));
+app.post('/api/race/join', needAuth, wrap(async (req, res) => {
+  const room = raceRooms.get(cleanCode(req.body.code));
+  if (!room) return res.json({ ok: false, error: 'Poyga topilmadi' });
+  if (!room.players.has(req.uid)) {
+    if (room.state !== 'lobby') return res.json({ ok: false, error: 'Poyga allaqachon boshlangan' });
+    if (room.players.size >= room.max) return res.json({ ok: false, error: "Poyga to'lgan" });
+    joinRoom('race', room, req);
+  }
+  res.json({ ok: true, code: room.code });
+}));
+app.post('/api/race/start', needAuth, wrap(async (req, res) => {
+  const room = raceRooms.get(cleanCode(req.body.code));
+  if (!room || room.host !== req.uid || room.state !== 'lobby' || room.players.size < 2) return res.json({ ok: false, error: "Boshlab bo'lmaydi" });
+  room.qs = shuffle(QUIZ).slice(0, 10).map(([text, opts, correct]) => ({ text, opts, correct }));
+  room.qi = 0; room.qEnd = Date.now() + RACE_DUR; room.answers = new Map(); room.state = 'play';
+  room.players.forEach(p => { p.pos = 0; });
+  res.json({ ok: true });
+}));
+app.post('/api/race/answer', needAuth, wrap(async (req, res) => {
+  const room = raceRooms.get(cleanCode(req.body.code));
+  if (!room || !room.players.has(req.uid)) return res.json({ ok: false, error: 'Poyga topilmadi' });
+  raceAdvance(room);
+  const q = room.qs[room.qi], pick = parseInt(req.body.pick, 10);
+  if (room.state !== 'play' || !q || parseInt(req.body.q, 10) !== room.qi || room.answers.has(req.uid) || !(pick >= 0 && pick < q.opts.length)) return res.json({ ok: false, error: 'Javob qabul qilinmadi' });
+  room.answers.set(req.uid, pick);
+  const p = room.players.get(req.uid);
+  if (pick === q.correct) { p.pos++; if (p.pos >= RACE_FINISH && !room.winner) { room.winner = { id: req.uid, name: p.name }; raceEnd(room); } }
+  if (room.state === 'play' && room.answers.size >= room.players.size) room.qEnd = Date.now();   // hamma javob berdi: keyingi savol
+  res.json({ ok: true });
+}));
+app.get('/api/race/get', needAuth, wrap(async (req, res) => {
+  const room = raceRooms.get(cleanCode(req.query.code));
+  if (!room || !room.players.has(req.uid)) return res.json({ ok: false, error: 'Poyga topilmadi' });
+  raceAdvance(room);
+  const q = room.qs[room.qi], mine = room.answers.get(req.uid), over = Date.now() >= room.qEnd;
+  res.json({
+    ok: true, now: Date.now(), code: room.code, state: room.state, host: room.host === req.uid, max: room.max, finish: RACE_FINISH,
+    players: playersOf(room, req.uid), winner: room.winner,
+    q: room.state === 'play' && q ? { i: room.qi, total: room.qs.length, text: q.text, opts: q.opts, endsAt: room.qEnd, dur: RACE_DUR, answered: mine === undefined ? null : mine, correct: (mine !== undefined || over) ? q.correct : undefined } : null
+  });
+}));
+app.post('/api/race/leave', needAuth, wrap(async (req, res) => { leaveRoom(req.uid); res.json({ ok: true }); }));
+
+setInterval(() => {                                     // eski xonalarni tozalash
+  const now = Date.now();
+  for (const [c, r] of mysRooms) if (now - r.t > 3 * 3600e3) { r.players.forEach((_, id) => roomOf.delete(id)); mysRooms.delete(c); }
+  for (const [c, r] of raceRooms) if (now - r.t > 2 * 3600e3) { r.players.forEach((_, id) => roomOf.delete(id)); raceRooms.delete(c); }
+}, 600e3);
 
 /* ===== UXLAB QOLMASLIK (keep-alive) ===== */
 app.get('/health', (req, res) => res.send('ok'));
