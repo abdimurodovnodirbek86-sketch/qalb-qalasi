@@ -64,16 +64,24 @@ const THEMES = ['night', 'sakura', 'neon'];
 const THEME_NAMES = { night: 'Tungi Sehr', sakura: 'Sakura Bahori', neon: 'Kosmik Neon' };
 
 /* ---------- Yordamchilar ---------- */
+// Taymaut bilan fetch: baza javob bermasa, abadiy "yuklanmoqda" emas, xato ekrani chiqadi
+function ft(url, opt, ms) {
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), ms || 12000);
+  return fetch(url, { ...(opt || {}), signal: ac.signal })
+    .catch(e => { throw (e && e.name === 'AbortError') ? new Error("Baza javob bermadi (taymaut). Internet yoki DATABASE_URL ni tekshiring") : e; })
+    .finally(() => clearTimeout(t));
+}
 const D = {
   async g(p) {
-    const r = await fetch(`${cfg.db}/${p}.json`);
+    const r = await ft(`${cfg.db}/${p}.json`);
     const j = await r.json();
     if (j && typeof j === 'object' && j.error) throw new Error(j.error);
     return j;
   },
-  async p(p, v) { await fetch(`${cfg.db}/${p}.json`, { method: 'PUT', body: JSON.stringify(v) }); },
-  async u(p, v) { await fetch(`${cfg.db}/${p}.json`, { method: 'PATCH', body: JSON.stringify(v) }); },
-  async a(p, v) { const r = await fetch(`${cfg.db}/${p}.json`, { method: 'POST', body: JSON.stringify(v) }); return (await r.json()).name; }
+  async p(p, v) { await ft(`${cfg.db}/${p}.json`, { method: 'PUT', body: JSON.stringify(v) }); },
+  async u(p, v) { await ft(`${cfg.db}/${p}.json`, { method: 'PATCH', body: JSON.stringify(v) }); },
+  async a(p, v) { const r = await ft(`${cfg.db}/${p}.json`, { method: 'POST', body: JSON.stringify(v) }); return (await r.json()).name; }
 };
 const link = p => `https://t.me/${cfg.bot}?start=${p}`;
 const shareLink = (url, text) => {
@@ -289,7 +297,8 @@ function setZoom(d) { zoom = Math.min(3, Math.max(1, zoom + d)); applyZoom(); }
 async function init() {
   show('loading');
   try {
-    cfg = await (await fetch('/config.json')).json();
+    cfg = await (await ft('/config.json', null, 15000)).json();
+    if (!cfg.db) throw new Error("Serverda DATABASE_URL sozlanmagan");
     $('#who').innerHTML = avEl(me, 26) + esc(me.name.split(' ')[0]);
     const u = await D.g('users/' + me.id);
     if (!u) await D.p('users/' + me.id, { name: me.name, photo: me.photo, createdAt: Date.now(), power: 0 });
@@ -1921,10 +1930,4 @@ const CATQ = {
   ],
   classmates: [
     { q: "Maktab yoki universitetda eng yoqqan fan?", o: ["Matematika", "Adabiyot", "Tarix", "Sport"] },
-    { q: "Eng esda qolgan dars lahzasi?", o: ["Dars qoldirish", "Imtihon", "Tanaffus", "Sinf sayohati"] },
-    { q: "Sinfdoshlar orasida siz kim edingiz?", o: ["Faol", "Sokin", "Hazilkash", "A'lochi"] },
-    { q: "O'qituvchining qaysi gapi esingizda?", o: ["Maqtovi", "Tanbehi", "Maslahati", "Hazili"] },
-    { q: "Sinfdoshlar bilan qayta uchrashsangiz?", o: ["Hammasini quchoqlayman", "Eski xotiralarni eslayman", "Suratga tushamiz", "Choyxonaga boramiz"] }
-  ],
-  secret: [
-    { q: "Hech kimga aytmagan orzuyingiz?", o: ["Mashhur bo'lish", "Juda boy bo'lish", "Dunyo bo'ylab yurish", "Yangi ha
+    { q: "Eng esda qolgan dars lahzasi?", o: ["Dars qoldirish", "Imtih
