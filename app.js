@@ -295,6 +295,7 @@ function setZoom(d) { zoom = Math.min(3, Math.max(1, zoom + d)); applyZoom(); }
 
 /* ---------- Boshlash ---------- */
 async function init() {
+  window.__appStarted = true;
   show('loading');
   try {
     cfg = await (await ft('/config.json', null, 15000)).json();
@@ -1930,4 +1931,4 @@ const CATQ = {
   ],
   classmates: [
     { q: "Maktab yoki universitetda eng yoqqan fan?", o: ["Matematika", "Adabiyot", "Tarix", "Sport"] },
-    { q: "Eng esda qolgan dars lahzasi?", o: ["Dars qoldirish", "Imtih
+    { q: "Eng esda qolgan dars lahzasi?"
