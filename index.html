@@ -796,6 +796,24 @@
 <!-- Story rasmlari uchun yashirin canvas (1080x1920) -->
 <canvas id="storyCanvas" width="1080" height="1920" hidden></canvas>
 
+<script>
+/* Diagnostika: app.js yuklanmasa yoki xato bersa, sababi ekranda ko'rinadi */
+(function(){
+  var errs=[];
+  function show(t){var p=document.querySelector('#screen-loading p');if(p){p.style.cssText='white-space:pre-wrap;word-break:break-word;font-size:13px;padding:0 18px';p.textContent=t;}}
+  window.addEventListener('error',function(e){
+    var m=(e.message||'xato')+' ['+String(e.filename||'').split('/').pop()+':'+(e.lineno||'')+']';
+    if(e.target&&e.target.src&&!e.message)m='Fayl yuklanmadi: '+e.target.src;
+    errs.push(m);
+  },true);
+  setTimeout(function(){
+    var p=document.querySelector('#screen-loading');
+    if(p&&p.classList.contains('active')){
+      show('Ilova ishga tushmadi.\n'+(errs.length?errs.join('\n'):(window.__appStarted?'Baza/server javob bermayapti (init to\'xtab qoldi).':'app.js ishga tushmadi (fayl topilmadi yoki eski versiya).'))+'\n\nBuild: v3-diag');
+    }
+  },10000);
+})();
+</script>
 <script src="/app.js"></script>
 </body>
 </html>
