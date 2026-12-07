@@ -1,0 +1,433 @@
+/* ===== 🛍 DO'KON — klient moduli (app.js dan KEYIN yuklanadi) =====
+   Ishlatadi: tg, esc, apiX, toast, show, $, $$, me, meData, setStarsUI, NAV_OF, window.__admin */
+(function () {
+  'use strict';
+  const CATS = [['all', 'Barchasi'], ['dress', "Ko'ylaklar"], ['outer', 'Ustki kiyim'], ['shoes', 'Oyoq kiyim'], ['acc', 'Aksessuarlar'], ['sale', 'Chegirmalar']];
+  const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+  const S = { active: false, view: 'list', cat: 'all', pid: null, products: null, cfg: { seller: '', tiers: { 100: 5, 300: 10, 500: 15 }, upload: false }, promo: null, size: '', color: '', form: null, up: 0, rv: 5, modal: null, prevHeader: null };
+  try { const pr = JSON.parse(sessionStorage.getItem('sh_promo') || 'null'); if (pr && pr.code) S.promo = pr; } catch (e) {}
+
+  const fmt = n => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + " so'm";
+  const disc = p => (p.oldPrice > p.price ? Math.round((1 - p.price / p.oldPrice) * 100) : 0);
+  const final = p => Math.round(p.price * (100 - (S.promo ? S.promo.pct : 0)) / 100);
+  const stars = n => '★'.repeat(n) + '☆'.repeat(5 - n);
+  const root = () => $('#shopRoot');
+  const prod = id => (S.products || []).find(p => p.id === id);
+  const catName = k => (CATS.find(c => c[0] === k) || [0, ''])[1];
+  const hap = () => { try { tg.HapticFeedback.impactOccurred('light'); } catch (e) {} };
+
+  async function api(path, method, body) {
+    try { const r = await apiX(path, method || 'GET', body); if (!r.ok && r.error) toast(r.error); return r; }
+    catch (e) { toast("Internet bilan muammo. Qayta urinib ko'ring"); return { ok: false }; }
+  }
+  function savePromo() { try { S.promo ? sessionStorage.setItem('sh_promo', JSON.stringify(S.promo)) : sessionStorage.removeItem('sh_promo'); } catch (e) {} }
+  function ask(msg) { return new Promise(res => { try { if (tg && tg.showConfirm) return tg.showConfirm(msg, res); } catch (e) {} res(confirm(msg)); }); }
+
+  /* ---------- ochish / yopish ---------- */
+  function headerColor(on) {
+    try {
+      if (!tg || !tg.setHeaderColor) return;
+      if (on) { if (S.prevHeader === null) S.prevHeader = tg.headerColor || '#0b1030'; tg.setHeaderColor('#FAF8F5'); }
+      else if (S.prevHeader !== null) { tg.setHeaderColor(S.prevHeader); S.prevHeader = null; }
+    } catch (e) {}
+  }
+  function backBtn() { try { if (!tg || !tg.BackButton) return; (S.active && S.view !== 'list') ? tg.BackButton.show() : tg.BackButton.hide(); } catch (e) {} }
+  const _show = show;
+  show = function (n) {
+    const on = n === 'shop';
+    document.body.classList.toggle('shop-on', on);
+    S.active = on;
+    if (!on) closeModal();
+    headerColor(on);
+    const r = _show(n);
+    backBtn();
+    return r;
+  };
+  if (typeof NAV_OF === 'object') NAV_OF.shop = 'shop';
+  try { tg && tg.BackButton && tg.BackButton.onClick(() => { if (S.active) goBack(); }); } catch (e) {}
+
+  async function shopOpen(view) {
+    S.view = 'list';
+    show('shop');
+    root().innerHTML = '<div class="sh-spin"></div>';
+    const [pr, cf] = await Promise.all([api('/api/shop/products'), api('/api/shop/config')]);
+    if (!pr.ok) { root().innerHTML = '<div class="sh-empty">Do\'kon yuklanmadi 😔<br><br><button class="sh-btn dark" data-a="retry">Qayta urinish</button></div>'; return; }
+    S.products = pr.products || [];
+    if (cf.ok) S.cfg = { seller: cf.seller || '', tiers: cf.tiers || S.cfg.tiers, upload: !!cf.upload };
+    if (view === 'admin' && window.__admin) return go('admin');
+    go('list');
+  }
+  function go(v, arg) {
+    S.view = v;
+    if (v === 'product') { S.pid = arg; S.size = ''; S.color = ''; S.rv = 5; const p = prod(arg); if (p && (p.colors || []).length === 1) S.color = p.colors[0].n; }
+    render();
+    window.scrollTo(0, 0);
+    backBtn();
+  }
+  function goBack() {
+    if (S.modal) return closeModal();
+    if (S.view === 'adminForm' || S.view === 'adminReviews') return go('admin');
+    go('list');
+  }
+
+  /* ---------- umumiy render ---------- */
+  function render() {
+    const r = root(); if (!r) return;
+    const v = S.view;
+    r.innerHTML = v === 'list' ? vList() : v === 'product' ? vProduct() : v === 'admin' ? vAdmin() : v === 'adminForm' ? vForm() : vAdminReviews();
+    if (v === 'product') { loadReviews(); bindGallery(); }
+    if (v === 'adminReviews') loadAdminReviews();
+  }
+
+  /* ===================== 1. RO'YXAT ===================== */
+  function vList() {
+    const items = (S.products || []).filter(p => S.cat === 'all' ? true : S.cat === 'sale' ? p.oldPrice > p.price : p.cat === S.cat);
+    const bal = meData.stars || 0;
+    return `
+    <div class="sh-head">
+      <h2 class="sh-title">Do'kon<small>QALB COLLECTION</small></h2>
+      ${window.__admin ? '<button class="sh-iconbtn" data-a="admin" aria-label="Boshqarish">⚙️</button>' : ''}
+    </div>
+    <div class="sh-cats">${CATS.map(c => `<button class="sh-chip${S.cat === c[0] ? ' on' : ''}" data-a="cat" data-k="${c[0]}">${esc(c[1])}</button>`).join('')}</div>
+    <button class="sh-star-banner" data-a="promoModal"><div><b>⭐ Yulduzlar bilan chegirma olish</b><span>${Object.entries(S.cfg.tiers).map(([c, p]) => `${c}⭐ = ${p}%`).join(' · ')} · sizda ${bal} ⭐</span></div><i>🎟</i></button>
+    ${S.promo ? `<div class="sh-promo-on"><span>🎟 ${esc(S.promo.code)} · −${S.promo.pct}% faol</span><button data-a="promoOff">Bekor</button></div>` : ''}
+    ${items.length ? `<div class="sh-grid">${items.map(card).join('')}</div>` : '<div class="sh-empty">Bu bo\'limda hozircha kiyim yo\'q ✨</div>'}`;
+  }
+  function card(p) {
+    const d = disc(p), rt = p.rating && p.rating.cnt ? `<div class="sh-rate">★ ${p.rating.avg} (${p.rating.cnt})</div>` : '';
+    return `<div class="sh-card" data-a="open" data-id="${esc(p.id)}">
+      <div class="sh-img">${d ? `<span class="sh-badge">-${d}%</span>` : ''}<img loading="lazy" src="${esc((p.images || [])[0] || '')}" alt=""></div>
+      <div class="sh-info"><div class="sh-name">${esc(p.name)}</div>
+        <div class="sh-prices"><span class="sh-new${d ? ' sale' : ''}">${fmt(p.price)}</span>${d ? `<span class="sh-old">${fmt(p.oldPrice)}</span>` : ''}</div>${rt}</div></div>`;
+  }
+
+  /* ===================== 1b. MAHSULOT SAHIFASI ===================== */
+  function vProduct() {
+    const p = prod(S.pid); if (!p) return '<div class="sh-empty">Mahsulot topilmadi</div>';
+    const d = disc(p), imgs = p.images || [];
+    return `
+    <button class="sh-back" data-a="back">← Do'kon</button>
+    <div class="sh-gal">${d ? `<span class="sh-badge" style="top:12px;left:26px">-${d}%</span>` : ''}
+      <div class="sh-gal-track" id="shTrack">${imgs.map(u => `<img src="${esc(u)}" alt="">`).join('')}</div>
+      ${imgs.length > 1 ? `<div class="sh-dots" id="shDots">${imgs.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>
+    ${imgs.length > 1 ? `<div class="sh-thumbs" id="shThumbs">${imgs.map((u, i) => `<img src="${esc(u)}" data-a="thumb" data-i="${i}" class="${i ? '' : 'on'}" alt="">`).join('')}</div>` : ''}
+    <h2 class="sh-pname">${esc(p.name)}</h2>
+    <div class="sh-prices"><span class="sh-ptotal${d ? ' sale' : ''}" style="${d ? 'color:#b3261e' : ''}">${fmt(p.price)}</span>${d ? `<span class="sh-old" style="font-size:15px">${fmt(p.oldPrice)}</span>` : ''}</div>
+    ${p.rating && p.rating.cnt ? `<div class="sh-rate" style="font-size:13px">★ ${p.rating.avg} · ${p.rating.cnt} ta sharh</div>` : ''}
+    ${(p.colors || []).length ? `<div class="sh-sec">Rang: <span class="sh-selname" id="shColName">${esc(S.color || 'tanlang')}</span></div>
+      <div class="sh-colors">${p.colors.map(c => `<button class="sh-color${S.color === c.n ? ' on' : ''}" style="background:${esc(c.h)}" data-a="color" data-n="${esc(c.n)}" aria-label="${esc(c.n)}"></button>`).join('')}</div>` : ''}
+    ${(p.sizes || []).length ? `<div class="sh-sec">O'lcham</div>
+      <div class="sh-sizes">${p.sizes.map(s => `<button class="sh-size${S.size === s ? ' on' : ''}" data-a="size" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : ''}
+    <div class="sh-box" id="shPrice">${priceBox(p)}</div>
+    <button class="sh-btn gold" data-a="promoModal">⭐ Yulduzlar bilan chegirma olish</button>
+    <button class="sh-btn dark" data-a="order">🛍 Tezkor buyurtma berish</button>
+    <button class="sh-btn line" data-a="tglink">💬 Telegram orqali sotuvchiga yozish</button>
+    ${p.material || p.desc ? `<div class="sh-sec">Tavsif va mato</div>${p.material ? `<div class="sh-mat">🧵 ${esc(p.material)}</div>` : ''}${p.desc ? `<div class="sh-text" style="margin-top:6px">${esc(p.desc)}</div>` : ''}` : ''}
+    <div class="sh-sec">Mijozlar sharhlari</div>
+    <div id="rvBox"><div class="sh-spin" style="margin:14px auto"></div></div>`;
+  }
+  function priceBox(p) {
+    const d = disc(p);
+    return `<div class="sh-row"><span>Narx</span><span>${d ? `<s class="sh-old">${fmt(p.oldPrice)}</s> ` : ''}<b>${fmt(p.price)}</b></span></div>
+      ${S.promo ? `<div class="sh-row" style="color:#6b5320"><span>🎟 ${esc(S.promo.code)}</span><b>−${S.promo.pct}%</b></div>` : ''}
+      <div class="sh-row tot"><span>Yakuniy narx</span><span>${fmt(final(p))}</span></div>
+      ${S.promo ? '<div style="text-align:right"><button class="sh-btn sm ghost" data-a="promoOff" style="margin-top:6px">Promokodni olib tashlash</button></div>'
+        : `<div class="sh-promo-in"><input id="shPromoIn" type="text" placeholder="Promokod (QALB-123)" autocapitalize="characters"><button class="sh-btn sm dark" data-a="promoApply">Qo'llash</button></div>`}`;
+  }
+  function refreshPrice() { const p = prod(S.pid), b = $('#shPrice'); if (p && b) b.innerHTML = priceBox(p); }
+  function bindGallery() {
+    const t = $('#shTrack'); if (!t) return;
+    t.addEventListener('scroll', () => {
+      const i = Math.round(t.scrollLeft / t.clientWidth);
+      $$('#shDots i').forEach((d, k) => d.classList.toggle('on', k === i));
+      $$('#shThumbs img').forEach((d, k) => d.classList.toggle('on', k === i));
+    }, { passive: true });
+  }
+
+  /* ----- sharhlar ----- */
+  async function loadReviews() {
+    const pid = S.pid, r = await api('/api/shop/reviews?pid=' + encodeURIComponent(pid));
+    const box = $('#rvBox'); if (!box || S.pid !== pid) return;
+    const list = r.reviews || [], mine = list.find(x => x.mine);
+    if (mine) S.rv = mine.rating;
+    box.innerHTML = `${list.length ? list.map(x => rvItem(x, pid)).join('') : '<div class="sh-empty" style="padding:14px">Hozircha sharh yo\'q. Birinchi bo\'ling!</div>'}
+      <div class="sh-box"><b style="font-size:14px">${mine ? '✏️ Sharhingizni yangilang' : '✍️ Sharh qoldiring'}</b>
+        <div class="sh-stars-pick" id="rvStars">${[1, 2, 3, 4, 5].map(i => `<button data-a="rvStar" data-i="${i}" class="${i <= S.rv ? 'on' : ''}">★</button>`).join('')}</div>
+        <textarea id="rvText" maxlength="300" placeholder="Sifat, o'lcham, mato haqida fikringiz...">${esc(mine ? mine.text : '')}</textarea>
+        <button class="sh-btn dark" data-a="rvSend">Yuborish</button></div>`;
+  }
+  function rvItem(x, pid, adminMode) {
+    const dt = x.time ? new Date(x.time).toLocaleDateString('uz') : '';
+    const acts = adminMode ? `<button data-a="rvAdmEdit" data-pid="${esc(pid)}" data-rid="${esc(x.id)}" data-r="${x.rating}" data-t="${esc(x.text)}">Tahrirlash</button><button data-a="rvAdmDel" data-pid="${esc(pid)}" data-rid="${esc(x.id)}">O'chirish</button>`
+      : x.mine ? '<button data-a="rvDel">O\'chirish</button>'
+      : window.__admin ? `<button data-a="rvAdmEdit" data-pid="${esc(pid)}" data-rid="${esc(x.id)}" data-r="${x.rating}" data-t="${esc(x.text)}">Tahrirlash</button><button data-a="rvAdmDel" data-pid="${esc(pid)}" data-rid="${esc(x.id)}">O'chirish</button>` : '';
+    return `<div class="sh-rv"><div class="sh-rv-h"><span>${esc(x.name || 'Xaridor')}</span><span class="sh-rv-s">${stars(x.rating || 0)}</span></div>
+      <div class="sh-rv-t">${esc(x.text)}</div><div class="sh-rv-d"><span>${esc(dt)}</span>${acts}</div></div>`;
+  }
+  async function reloadProducts() { const r = await api('/api/shop/products'); if (r.ok) S.products = r.products || []; }
+
+  /* ===================== 3. YULDUZ → PROMOKOD ===================== */
+  async function promoModal() {
+    const m = modal('<div class="sh-spin"></div>', mAct);
+    const r = await api('/api/shop/promo/mine');
+    drawPromo(m, r.promos || []);
+  }
+  function drawPromo(m, mine) {
+    const bal = meData.stars || 0;
+    m.firstChild.innerHTML = `<h3>⭐ Yulduzlar bilan chegirma</h3><p>Hisobingizda: <b>${bal} ⭐</b>. Yulduzlarni shaxsiy promokodga almashtiring.</p>
+      ${Object.entries(S.cfg.tiers).map(([c, p]) => `<div class="sh-tier"><div><b>${p}% chegirma</b><span>${c} ⭐ evaziga</span></div>
+        <button class="sh-btn sm ${bal >= c ? 'dark' : 'ghost'}" data-m="redeem" data-c="${c}" ${bal >= c ? '' : 'disabled'}>${bal >= c ? 'Almashtirish' : `${c - bal} ⭐ kam`}</button></div>`).join('')}
+      ${mine.length ? `<label>Mening promokodlarim</label>${mine.map(x => `<div class="sh-mycode"><span>${esc(x.code)} <small>−${x.pct}%</small></span><button class="sh-btn sm gold" data-m="use" data-code="${esc(x.code)}" data-pct="${x.pct}">Qo'llash</button></div>`).join('')}` : ''}
+      <button class="sh-btn ghost" data-m="close">Yopish</button>`;
+  }
+  async function mAct(a, b, m) {
+    if (a === 'close') return closeModal();
+    if (a === 'use') { S.promo = { code: b.dataset.code, pct: +b.dataset.pct }; savePromo(); toast(`🎟 ${S.promo.code} qo'llandi: −${S.promo.pct}%`); closeModal(); return render(); }
+    if (a === 'redeem') {
+      b.disabled = true;
+      const r = await api('/api/shop/promo/redeem', 'POST', { cost: +b.dataset.c });
+      if (!r.ok) { b.disabled = false; return; }
+      meData.stars = r.stars; try { setStarsUI(); } catch (e) {}
+      hap();
+      m.firstChild.innerHTML = `<div class="sh-ok"><div class="big">🎟</div><h3>Promokod tayyor!</h3><div class="sh-code">${esc(r.code)}</div>
+        <p>−${r.pct}% chegirma · qolgan: ${r.stars} ⭐</p>
+        <button class="sh-btn gold" data-m="use" data-code="${esc(r.code)}" data-pct="${r.pct}">Hozir qo'llash</button>
+        <button class="sh-btn ghost" data-m="close">Keyinroq</button></div>`;
+    }
+    if (a === 'order') return sendOrder(b, m);
+    if (a === 'rvSave') return saveRvAdmin(b);
+    if (a === 'rvPick') { m.dataset.r = b.dataset.i; $$('#rvmStars button').forEach((x, i) => x.classList.toggle('on', i < +b.dataset.i)); }
+  }
+
+  /* ===================== 2. BUYURTMA + TELEGRAM ===================== */
+  function needChoice(p) {
+    if ((p.colors || []).length && !S.color) { toast('Rangni tanlang'); return true; }
+    if ((p.sizes || []).length && !S.size) { toast("O'lchamni tanlang"); return true; }
+    return false;
+  }
+  async function tgLink() {
+    const p = prod(S.pid); if (!p || needChoice(p)) return;
+    if (!S.cfg.seller) return toast("Sotuvchi hali ulanmagan (SELLER_USERNAME)");
+    let note = '';
+    if (S.promo) {
+      const c = await api('/api/shop/promo/check', 'POST', { code: S.promo.code });
+      if (!c.ok) { S.promo = null; savePromo(); refreshPrice(); return; }
+      S.promo.pct = c.pct;
+      note = `🎟 Promokod: ${S.promo.code} (−${S.promo.pct}%) ✅ tasdiqlangan\n`;
+    }
+    const msg = `Assalomu alaykum! Buyurtma bermoqchiman:\n\n👗 ${p.name}\n` + (S.size ? `📏 O'lcham: ${S.size}\n` : '') + (S.color ? `🎨 Rang: ${S.color}\n` : '') +
+      `💰 Narx: ${fmt(p.price)}\n${note}✅ Yakuniy narx: ${fmt(final(p))}\n🆔 Mahsulot: #${p.id.slice(-6)}`;
+    const url = 'https://t.me/' + S.cfg.seller + '?text=' + encodeURIComponent(msg);
+    try { if (tg && tg.openTelegramLink) return tg.openTelegramLink(url); } catch (e) {}
+    window.open(url, '_blank');
+  }
+  function orderModal() {
+    const p = prod(S.pid); if (!p || needChoice(p)) return;
+    modal(`<h3>🛍 Tezkor buyurtma</h3>
+      <p><b>${esc(p.name)}</b>${S.size ? ' · ' + esc(S.size) : ''}${S.color ? ' · ' + esc(S.color) : ''}<br>Yakuniy narx: <b>${fmt(final(p))}</b>${S.promo ? ` (🎟 ${esc(S.promo.code)} −${S.promo.pct}%)` : ''}</p>
+      <label>Ismingiz</label><input id="ordName" type="text" maxlength="60" value="${esc((typeof me !== 'undefined' && me && me.name) || '')}">
+      <label>Telefon raqamingiz</label><input id="ordPhone" type="tel" maxlength="16" placeholder="+998 90 123 45 67">
+      <label>Yetkazib berish manzili</label><textarea id="ordAddr" maxlength="200" placeholder="Viloyat, tuman, ko'cha, uy"></textarea>
+      <button class="sh-btn dark" data-m="order">✅ Buyurtmani tasdiqlash</button><button class="sh-btn ghost" data-m="close">Bekor qilish</button>`, mAct);
+  }
+  async function sendOrder(b, m) {
+    const p = prod(S.pid); if (!p) return;
+    const name = $('#ordName').value.trim(), phone = $('#ordPhone').value.trim(), address = $('#ordAddr').value.trim();
+    if (name.length < 2) return toast('Ismingizni kiriting');
+    if (phone.replace(/\D/g, '').length < 9) return toast("Telefon raqamini to'g'ri kiriting");
+    if (address.length < 5) return toast('Manzilni kiriting');
+    b.disabled = true; b.textContent = 'Yuborilmoqda...';
+    const r = await api('/api/shop/order', 'POST', { pid: p.id, size: S.size, color: S.color, name, phone, address, promo: S.promo ? S.promo.code : '' });
+    if (!r.ok) { b.disabled = false; b.textContent = '✅ Buyurtmani tasdiqlash'; return; }
+    if (S.promo) { S.promo = null; savePromo(); refreshPrice(); }
+    hap();
+    m.firstChild.innerHTML = `<div class="sh-ok"><div class="big">🎉</div><h3>Buyurtma qabul qilindi!</h3><p>Buyurtma raqami: <b>#${esc(r.id)}</b><br>Jami: <b>${fmt(r.total)}</b><br>Tez orada siz bilan bog'lanamiz.</p>
+      <button class="sh-btn dark" data-m="close">Yopish</button></div>`;
+  }
+
+  /* ===================== 4. ADMIN BOSHQARUVI ===================== */
+  function vAdmin() {
+    return `<button class="sh-back" data-a="back">← Do'kon</button>
+      <h2 class="sh-title" style="margin-bottom:12px">👗 Do'konni boshqarish</h2>
+      ${S.cfg.upload ? '' : '<div class="sh-promo-on" style="display:block">⚠️ Rasm yuklash uchun Render\'ga <b>IMGBB_API_KEY</b> qo\'shing (api.imgbb.com).</div>'}
+      <button class="sh-btn gold" data-a="newItem" style="margin:0 0 12px">➕ Yangi kiyim qo'shish</button>
+      ${(S.products || []).length ? S.products.map(p => `<div class="sh-adm-row"><img src="${esc((p.images || [])[0] || '')}" alt="">
+        <div class="nm">${esc(p.name)}<small>${esc(catName(p.cat))} · ${fmt(p.price)}${disc(p) ? ` · -${disc(p)}%` : ''}${p.rating && p.rating.cnt ? ` · ★${p.rating.avg}(${p.rating.cnt})` : ''}</small></div>
+        <div class="ac"><button class="sh-btn sm dark" data-a="edit" data-id="${esc(p.id)}">✏️ Tahrir</button>
+        <button class="sh-btn sm line" data-a="admRv" data-id="${esc(p.id)}">💬 Izohlar</button>
+        <button class="sh-btn sm ghost" data-a="del" data-id="${esc(p.id)}">🗑 O'chirish</button></div></div>`).join('') : '<div class="sh-empty">Hali kiyim qo\'shilmagan</div>'}`;
+  }
+  function blankForm() { return { id: '', name: '', cat: 'dress', oldPrice: '', price: '', images: [], sizes: ['S', 'M', 'L'], colors: [], material: '', desc: '' }; }
+  function vForm() {
+    const f = S.form;
+    return `<button class="sh-back" data-a="admin">← Orqaga</button>
+      <h2 class="sh-title" style="margin-bottom:10px">${f.id ? '✏️ Tahrirlash' : '➕ Yangi kiyim'}</h2>
+      <div class="sh-box" style="margin-top:0">
+        <label class="sh-sec" style="margin-top:0">Rasmlar (telefon galereyasidan)</label>
+        <input id="shFile" type="file" accept="image/*" multiple style="padding:10px">
+        <div class="sh-up-grid" id="upGrid">${upGrid()}</div>
+        <label class="sh-sec">Nomi</label><input data-f="name" type="text" maxlength="80" value="${esc(f.name)}" placeholder="Masalan: Ipak midi ko'ylak">
+        <label class="sh-sec">Kategoriya</label><select data-f="cat">${CATS.filter(c => c[0] !== 'all' && c[0] !== 'sale').map(c => `<option value="${c[0]}"${f.cat === c[0] ? ' selected' : ''}>${esc(c[1])}</option>`).join('')}</select>
+        <div class="sh-two"><div><label class="sh-sec">Eski narx (so'm)</label><input data-f="oldPrice" type="text" inputmode="numeric" value="${esc(f.oldPrice)}" placeholder="450000"></div>
+        <div><label class="sh-sec">Yangi narx (so'm)</label><input data-f="price" type="text" inputmode="numeric" value="${esc(f.price)}" placeholder="337500"></div></div>
+        <div class="mut" id="shDiscHint" style="font-size:12px;margin-top:4px;color:#8a8173">${discHint(f)}</div>
+        <label class="sh-sec">Mavjud o'lchamlar</label>
+        <div class="sh-pickers" id="szPick">${sizePick(f)}</div>
+        <div class="sh-addcolor"><input id="szCustom" type="text" maxlength="8" placeholder="Boshqa (masalan 38)"><button class="sh-btn sm dark" data-a="szAdd">+</button></div>
+        <label class="sh-sec">Ranglar</label>
+        <div id="clList">${colorChips(f)}</div>
+        <div class="sh-addcolor"><input id="clHex" type="color" value="#111111"><input id="clName" type="text" maxlength="30" placeholder="Rang nomi (Qora)"><button class="sh-btn sm dark" data-a="clAdd">+</button></div>
+        <label class="sh-sec">Mato</label><input data-f="material" type="text" maxlength="200" value="${esc(f.material)}" placeholder="Masalan: 95% ipak, 5% elastan">
+        <label class="sh-sec">Batafsil tavsif</label><textarea data-f="desc" maxlength="1500" placeholder="Kesim, uzunlik, parvarish...">${esc(f.desc)}</textarea>
+      </div>
+      <button class="sh-btn dark" data-a="save" id="shSave">💾 Saqlash</button>`;
+  }
+  const upGrid = () => { const f = S.form; return f.images.map((u, i) => `<div class="sh-up"><img src="${esc(u)}" alt=""><button data-a="imgDel" data-i="${i}">×</button></div>`).join('') + (S.up ? `<div class="sh-up"><div class="pg">${S.up} ta...</div></div>` : ''); };
+  const sizePick = f => [...new Set([...SIZES, ...f.sizes])].map(s => `<button class="sh-pick${f.sizes.includes(s) ? ' on' : ''}" data-a="szTog" data-s="${esc(s)}">${esc(s)}</button>`).join('');
+  const colorChips = f => f.colors.map((c, i) => `<span class="sh-cchip"><i style="background:${esc(c.h)}"></i>${esc(c.n)}<button data-a="clDel" data-i="${i}">×</button></span>`).join('') || '<span style="font-size:12px;color:#8a8173">Hali rang qo\'shilmagan</span>';
+  const discHint = f => { const o = +f.oldPrice, n = +f.price; return o > n && n > 0 ? `Chegirma yorlig'i: -${Math.round((1 - n / o) * 100)}%` : "Eski narx bo'sh bo'lsa, chegirma yorlig'i chiqmaydi"; };
+
+  function compress(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file), im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.round(im.naturalWidth * k), h = Math.round(im.naturalHeight * k);
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(im, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        c.toBlob(b => b ? res(b) : rej(new Error('Rasm tayyorlanmadi')), 'image/jpeg', 0.85);
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); rej(new Error("Rasmni o'qib bo'lmadi")); };
+      im.src = url;
+    });
+  }
+  async function uploadFiles(files) {
+    const f = S.form;
+    const list = [...files].slice(0, Math.max(0, 8 - f.images.length));
+    if (!list.length) return toast('Ko\'pi bilan 8 ta rasm');
+    S.up = list.length; $('#upGrid').innerHTML = upGrid();
+    for (const file of list) {
+      try {
+        const blob = await compress(file);
+        const r = await fetch('/api/shop/admin/upload', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Init-Data': tg ? tg.initData : '' }, body: blob });
+        const j = await r.json();
+        if (j.ok && j.url) f.images.push(j.url); else toast(j.error || 'Yuklanmadi', true);
+      } catch (e) { toast((e && e.message) || 'Yuklashda xato', true); }
+      S.up--; if ($('#upGrid')) $('#upGrid').innerHTML = upGrid();
+    }
+    S.up = 0; if ($('#upGrid')) $('#upGrid').innerHTML = upGrid();
+    const fi = $('#shFile'); if (fi) fi.value = '';
+  }
+  async function saveItem() {
+    const f = S.form;
+    if (S.up) return toast('Rasmlar yuklanmoqda, kuting...');
+    if (!f.images.length) return toast('Kamida 1 ta rasm yuklang');
+    if (f.name.trim().length < 2) return toast('Nomini yozing');
+    if (!(+f.price > 0)) return toast('Yangi narxni kiriting');
+    if (f.oldPrice && +f.oldPrice <= +f.price) return toast("Eski narx yangisidan katta bo'lsin");
+    const b = $('#shSave'); b.disabled = true;
+    const r = await api('/api/shop/admin/product', 'POST', { id: f.id, name: f.name, cat: f.cat, oldPrice: +f.oldPrice || 0, price: +f.price, images: f.images, sizes: f.sizes, colors: f.colors, material: f.material, desc: f.desc });
+    b.disabled = false;
+    if (!r.ok) return;
+    toast(f.id ? '✅ Yangilandi' : "✅ Qo'shildi");
+    await reloadProducts(); go('admin');
+  }
+
+  /* admin: izohlar */
+  function vAdminReviews() { const p = prod(S.pid); return `<button class="sh-back" data-a="admin">← Orqaga</button><h2 class="sh-title" style="font-size:17px;margin-bottom:10px">💬 ${esc(p ? p.name : '')}</h2><div id="admRvBox"><div class="sh-spin"></div></div>`; }
+  async function loadAdminReviews() {
+    const pid = S.pid, r = await api('/api/shop/reviews?pid=' + encodeURIComponent(pid));
+    const b = $('#admRvBox'); if (!b || S.pid !== pid) return;
+    b.innerHTML = (r.reviews || []).length ? r.reviews.map(x => rvItem(x, pid, true)).join('') : '<div class="sh-empty">Izoh yo\'q</div>';
+  }
+  function editRvModal(b) {
+    const m = modal(`<h3>✏️ Izohni tahrirlash</h3><div class="sh-stars-pick" id="rvmStars">${[1, 2, 3, 4, 5].map(i => `<button data-m="rvPick" data-i="${i}" class="${i <= +b.dataset.r ? 'on' : ''}">★</button>`).join('')}</div>
+      <textarea id="rvmText" maxlength="300">${esc(b.dataset.t)}</textarea>
+      <button class="sh-btn dark" data-m="rvSave" data-pid="${esc(b.dataset.pid)}" data-rid="${esc(b.dataset.rid)}">Saqlash</button><button class="sh-btn ghost" data-m="close">Bekor qilish</button>`, mAct);
+    m.dataset.r = b.dataset.r;
+  }
+  async function saveRvAdmin(b) {
+    const m = S.modal, text = $('#rvmText').value.trim();
+    const r = await api('/api/shop/admin/review-edit', 'POST', { pid: b.dataset.pid, rid: b.dataset.rid, rating: +m.dataset.r, text });
+    if (!r.ok) return;
+    closeModal(); toast('✅ Saqlandi'); await reloadProducts(); S.view === 'adminReviews' ? loadAdminReviews() : loadReviews();
+  }
+
+  /* ---------- modal yordamchisi ---------- */
+  function modal(html, handler) {
+    closeModal();
+    const m = document.createElement('div'); m.className = 'sh-modal';
+    m.innerHTML = '<div class="sh-sheet">' + html + '</div>';
+    m.addEventListener('click', e => {
+      if (e.target === m) return closeModal();
+      const b = e.target.closest('[data-m]');
+      if (b && handler) handler(b.dataset.m, b, m);
+    });
+    document.body.appendChild(m); S.modal = m;
+    return m;
+  }
+  function closeModal() { if (S.modal) { S.modal.remove(); S.modal = null; } }
+
+  /* ---------- asosiy hodisalar ---------- */
+  async function act(a, b) {
+    const id = b.dataset.id;
+    if (a === 'retry') return shopOpen();
+    if (a === 'back') return go('list');
+    if (a === 'cat') { S.cat = b.dataset.k; return render(); }
+    if (a === 'open') return go('product', id);
+    if (a === 'thumb') { const t = $('#shTrack'); return t.scrollTo({ left: t.clientWidth * +b.dataset.i, behavior: 'smooth' }); }
+    if (a === 'color') { S.color = b.dataset.n; $$('.sh-color').forEach(x => x.classList.toggle('on', x === b)); $('#shColName').textContent = S.color; return; }
+    if (a === 'size') { S.size = b.dataset.s; $$('.sh-size').forEach(x => x.classList.toggle('on', x === b)); return; }
+    if (a === 'promoModal') return promoModal();
+    if (a === 'promoOff') { S.promo = null; savePromo(); return render(); }
+    if (a === 'promoApply') {
+      const code = ($('#shPromoIn').value || '').trim().toUpperCase(); if (!code) return toast('Promokodni kiriting');
+      const r = await api('/api/shop/promo/check', 'POST', { code }); if (!r.ok) return;
+      S.promo = { code: r.code, pct: r.pct }; savePromo(); toast(`🎟 −${r.pct}% qo'llandi`); return render();
+    }
+    if (a === 'order') return orderModal();
+    if (a === 'tglink') return tgLink();
+    if (a === 'rvStar') { S.rv = +b.dataset.i; return $$('#rvStars button').forEach((x, i) => x.classList.toggle('on', i < S.rv)); }
+    if (a === 'rvSend') {
+      const text = ($('#rvText').value || '').trim(); if (text.length < 2) return toast('Izoh yozing');
+      const r = await api('/api/shop/review', 'POST', { pid: S.pid, rating: S.rv, text }); if (!r.ok) return;
+      toast('✅ Rahmat! Sharhingiz saqlandi'); await reloadProducts(); return loadReviews();
+    }
+    if (a === 'rvDel') { if (!(await ask("Sharhingiz o'chirilsinmi?"))) return; await api('/api/shop/review-del', 'POST', { pid: S.pid }); await reloadProducts(); return loadReviews(); }
+    /* admin */
+    if (!window.__admin) return;
+    if (a === 'admin') return go('admin');
+    if (a === 'newItem') { S.form = blankForm(); return go('adminForm'); }
+    if (a === 'edit') { const p = prod(id); S.form = { id: p.id, name: p.name, cat: p.cat, oldPrice: p.oldPrice || '', price: p.price, images: [...(p.images || [])], sizes: [...(p.sizes || [])], colors: (p.colors || []).map(c => ({ ...c })), material: p.material || '', desc: p.desc || '' }; return go('adminForm'); }
+    if (a === 'del') { if (!(await ask("Bu kiyim o'chirilsinmi? (sharhlari ham o'chadi)"))) return; const r = await api('/api/shop/admin/product-del', 'POST', { id }); if (r.ok) { toast("🗑 O'chirildi"); await reloadProducts(); render(); } return; }
+    if (a === 'admRv') { S.pid = id; return go('adminReviews'); }
+    if (a === 'imgDel') { S.form.images.splice(+b.dataset.i, 1); return ($('#upGrid').innerHTML = upGrid()); }
+    if (a === 'szTog') { const f = S.form, s = b.dataset.s, i = f.sizes.indexOf(s); i < 0 ? f.sizes.push(s) : f.sizes.splice(i, 1); return ($('#szPick').innerHTML = sizePick(f)); }
+    if (a === 'szAdd') { const v = ($('#szCustom').value || '').trim().toUpperCase().slice(0, 8); if (!v) return; if (!S.form.sizes.includes(v)) S.form.sizes.push(v); $('#szCustom').value = ''; return ($('#szPick').innerHTML = sizePick(S.form)); }
+    if (a === 'clAdd') { const n = ($('#clName').value || '').trim(); if (!n) return toast('Rang nomini yozing'); S.form.colors.push({ n, h: $('#clHex').value }); $('#clName').value = ''; return ($('#clList').innerHTML = colorChips(S.form)); }
+    if (a === 'clDel') { S.form.colors.splice(+b.dataset.i, 1); return ($('#clList').innerHTML = colorChips(S.form)); }
+    if (a === 'save') return saveItem();
+    if (a === 'rvAdmEdit') return editRvModal(b);
+    if (a === 'rvAdmDel') { if (!(await ask("Izoh o'chirilsinmi?"))) return; const r = await api('/api/shop/admin/review-del', 'POST', { pid: b.dataset.pid, rid: b.dataset.rid }); if (r.ok) { toast("🗑 O'chirildi"); await reloadProducts(); S.view === 'adminReviews' ? loadAdminReviews() : loadReviews(); } }
+  }
+  document.addEventListener('click', e => {
+    const r = root(); if (!r || !r.contains(e.target)) return;
+    const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b);
+  });
+  document.addEventListener('input', e => {
+    const t = e.target; if (!t.dataset || !t.dataset.f || !S.form) return;
+    let v = t.value; if (t.dataset.f === 'price' || t.dataset.f === 'oldPrice') { v = v.replace(/\D/g, ''); t.value = v; }
+    S.form[t.dataset.f] = v;
+    if (t.dataset.f === 'price' || t.dataset.f === 'oldPrice') { const h = $('#shDiscHint'); if (h) h.textContent = discHint(S.form); }
+  });
+  document.addEventListener('change', e => {
+    if (e.target.id === 'shFile' && e.target.files && e.target.files.length) uploadFiles(e.target.files);
+    else if (e.target.dataset && e.target.dataset.f === 'cat' && S.form) S.form.cat = e.target.value;
+  });
+
+  /* ---------- ulash: pastki menyu va admin panel ---------- */
+  const nav = $('#nav'); if (nav) nav.classList.add('nav6');
+  const nb = $('.nav button[data-go="shop"]'); if (nb) nb.onclick = () => shopOpen();
+  const ab = $('#admShop'); if (ab) ab.onclick = () => shopOpen('admin');
+  window.shopOpen = shopOpen;
+})();
