@@ -44,6 +44,7 @@ function checkInit(initData) {
 const openBtn = (text, query) => Markup.inlineKeyboard([Markup.button.webApp(text, APP_URL + (query || ''))]);
 
 /* ---------- BOT ---------- */
+let groupApi = null;   // group-server.js o'rnatadi
 bot.start(async ctx => {
   const pl = ctx.startPayload || '';
   let q = '';
@@ -60,6 +61,13 @@ bot.start(async ctx => {
   } else if (pl.startsWith('race_')) {
     q = '?race=' + pl.slice(5).replace(/[^A-Za-z0-9]/g, '');
     text = "🐎 Do'stingiz sizni <b>Tulpor Poygasiga</b> chaqirmoqda! 👇";
+  } else if (pl === 'grp_shop') {
+    q = '?tab=shop';
+    text = "🛍 <b>Do'kon</b> sizni kutmoqda! Yangi kolleksiya va chegirmalar 👇";
+  } else if (pl === 'grp_game') {
+    text = "🎄 <b>Qalb Archasi</b>ga xush kelibsiz! Kirib, o'z archangizni va maktublaringizni ko'ring 👇";
+  } else if (pl.startsWith('deal_')) {
+    if (groupApi) return groupApi.claimDeal(ctx, pl.slice(5));
   } else if (pl.startsWith('u_')) {
     const rest = pl.slice(2), cut = rest.indexOf('_');
     const owner = rest.slice(0, cut), letter = rest.slice(cut + 1);
@@ -106,6 +114,10 @@ app.get('/style.css', file('style.css'));
 app.get('/app.js', file('app.js'));
 app.get('/shop.js', file('shop.js'));
 app.get('/shop.css', file('shop.css'));
+app.get('/staff.js', file('staff.js'));
+app.get('/staff.css', file('staff.css'));
+app.get('/market.js', file('market.js'));
+app.get('/market.css', file('market.css'));
 app.get('/config.json', (req, res) => res.json({ bot: BOT_USER, db: DB }));
 
 app.post('/api/notify', async (req, res) => {
@@ -188,7 +200,8 @@ app.get('/s/:id.png', (req, res) => {
 const ADMIN_ID = String(process.env.ADMIN_ID || '').trim();
 const uidOf = req => { const u = checkInit(req.get('X-Init-Data') || ''); return u ? String(u.id) : null; };
 const isAdmin = req => !!ADMIN_ID && uidOf(req) === ADMIN_ID;
-const adminOnly = (req, res, next) => isAdmin(req) ? next() : res.status(403).json({ error: "ruxsat yo'q" });
+let staffGate = null;   // staff-server.js o'rnatadi: Ega + huquqli adminlar
+const adminOnly = (req, res, next) => staffGate ? staffGate(req, res, next) : (isAdmin(req) ? next() : res.status(403).json({ error: "ruxsat yo'q" }));
 const cleanId = v => String(v || '').replace(/[^\w-]/g, '').slice(0, 40);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -1102,8 +1115,15 @@ setInterval(() => {                                     // eski xonalarni tozala
 }, 600e3);
 
 /* ===== UXLAB QOLMASLIK (keep-alive) ===== */
-/* ===== Do'kon moduli ===== */
-require('./server-shop')({ app, express, db, needAuth, adminOnly, wrap, cleanId, cleanText, esc, bot, ADMIN_ID, limited });
+/* ===== Ega + Adminlar + Support moduli (Do'kondan OLDIN) ===== */
+const staffApi = require('./staff-server')({ app, db, wrap, needAuth, cleanId, esc, bot, ADMIN_ID, uidOf, dbq, openBtn, limited });
+staffGate = staffApi.gate;
+
+/* ===== Do'kon + Ko'p sotuvchi (Marketpleys) + Guruh reklamasi ===== */
+const shopHolder = {};
+const market = require('./server-market')({ app, express, db, dbq, needAuth, wrap, cleanId, cleanText, esc, bot, uidOf, openBtn, limited, staff: staffApi, holder: shopHolder, DB, AUTHQ2 });
+shopHolder.shop = require('./server-shop')({ app, express, db, needAuth, adminOnly, wrap, cleanId, cleanText, esc, bot, ADMIN_ID, limited, uidOf, market });
+groupApi = require('./server-group')({ bot, db, esc, openBtn, Markup, getBotUser: () => BOT_USER, ADMIN_ID, market });
 
 app.get('/health', (req, res) => res.send('ok'));
 if (APP_URL) setInterval(() => { fetch(APP_URL + '/health').catch(() => {}); }, 9 * 60 * 1000);
@@ -1112,7 +1132,7 @@ app.listen(PORT, async () => {
   try {
     const me = await bot.telegram.getMe();
     BOT_USER = me.username;
-    if (APP_URL) await bot.telegram.setWebhook(APP_URL + '/tg');
+    if (APP_URL) await bot.telegram.setWebhook(APP_URL + '/tg', { allowed_updates: ['message', 'edited_message', 'callback_query', 'inline_query', 'chosen_inline_result', 'poll_answer', 'my_chat_member'] });
     console.log('Bot ishga tushdi: @' + BOT_USER);
   } catch (e) { console.error('Bot xatosi:', e.message); }
 });

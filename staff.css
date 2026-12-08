@@ -1,0 +1,54 @@
+/* ===== 👑 Adminlar paneli + ❓ Yordam oynasi (ilovaning tungi uslubida) ===== */
+.st-head{display:flex;align-items:center;justify-content:space-between;margin:2px 2px 12px}
+.st-title{font-size:20px;font-weight:900;margin:0}
+.st-sub{font-size:12px;color:var(--mut);margin-top:2px;font-weight:700}
+.st-menu{display:grid;gap:10px}
+.st-tile{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--glass-b);background:var(--glass);color:var(--txt);border-radius:16px;padding:14px;font:inherit;font-weight:800;font-size:15px;position:relative}
+.st-tile i{font-style:normal;font-size:26px}
+.st-tile small{display:block;font-size:12px;color:var(--mut);font-weight:600;margin-top:1px}
+.st-tile .bd{margin-left:auto;background:#ff4d5e;color:#fff;border-radius:99px;font-size:12px;padding:2px 9px;font-weight:900}
+.st-tile.own{border-color:var(--acc);box-shadow:0 0 0 1px rgba(255,211,107,.25) inset}
+.st-back{border:0;background:none;color:var(--mut);font:inherit;font-weight:800;padding:4px 0 10px}
+.st-in{width:100%;box-sizing:border-box;border:1px solid var(--glass-b);background:rgba(255,255,255,.08);color:var(--txt);border-radius:12px;padding:12px;font:inherit;font-size:15px;outline:none}
+textarea.st-in{min-height:96px;resize:vertical}
+.st-card{background:var(--glass);border:1px solid var(--glass-b);border-radius:16px;padding:12px;margin-bottom:10px}
+.st-lbl{display:block;font-size:12px;font-weight:800;color:var(--mut);margin:10px 0 5px}
+.st-chips{display:flex;gap:8px;overflow-x:auto;margin-bottom:10px;scrollbar-width:none}
+.st-chip{flex:none;border:1px solid var(--glass-b);background:var(--glass);color:var(--txt);border-radius:99px;padding:7px 14px;font:inherit;font-size:13px;font-weight:800}
+.st-chip.on{background:var(--acc);color:#2a1a00;border-color:var(--acc)}
+.st-perms{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
+.st-perm{border:1px solid var(--glass-b);background:transparent;color:var(--mut);border-radius:10px;padding:8px 10px;font:inherit;font-size:12px;font-weight:800}
+.st-perm.on{background:rgba(255,211,107,.18);color:var(--acc);border-color:var(--acc)}
+.st-found{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 10px;border-radius:10px;border:1px solid var(--glass-b);margin-top:6px;font-size:13px;font-weight:800}
+.st-found.sel{border-color:var(--acc);background:rgba(255,211,107,.12)}
+.st-found small{display:block;color:var(--mut);font-weight:600}
+.st-b{border:0;border-radius:12px;padding:12px 14px;font:inherit;font-weight:900;font-size:14px;margin-top:10px}
+.st-b.gold{background:var(--gold-bg);color:var(--gold-txt);width:100%}
+.st-b.line{background:transparent;border:1px solid var(--glass-b);color:var(--txt)}
+.st-b.red{background:rgba(255,77,94,.16);color:#ff8a96;border:1px solid rgba(255,77,94,.35)}
+.st-b.sm{padding:8px 11px;font-size:12px;margin-top:0;border-radius:10px}
+.st-b[disabled]{opacity:.5}
+.st-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.st-name{font-weight:900;font-size:15px}
+.st-meta{font-size:12px;color:var(--mut);font-weight:600}
+.st-tk{background:var(--glass);border:1px solid var(--glass-b);border-radius:16px;padding:12px;margin-bottom:10px}
+.st-tk .tx{font-size:14px;line-height:1.5;margin-top:8px;white-space:pre-wrap;word-break:break-word}
+.st-tk .rp{margin-top:8px;background:rgba(80,200,140,.14);border-left:3px solid #4cc38a;border-radius:8px;padding:8px 10px;font-size:13px;white-space:pre-wrap;word-break:break-word}
+.st-tk .rp b{display:block;font-size:11px;color:#6fe0a8;margin-bottom:2px}
+.st-st{font-size:11px;font-weight:900;border-radius:99px;padding:3px 9px}
+.st-st.open{background:rgba(255,179,71,.2);color:#ffb347}
+.st-st.answered{background:rgba(80,200,140,.2);color:#6fe0a8}
+.st-st.closed{background:rgba(255,255,255,.12);color:var(--mut)}
+.st-ref{display:inline-block;font-size:12px;font-weight:800;color:var(--acc);margin-top:6px}
+.st-empty{text-align:center;color:var(--mut);padding:30px 10px;font-weight:700}
+.st-modal{position:fixed;inset:0;z-index:70;background:rgba(3,4,20,.7);display:flex;align-items:flex-end;justify-content:center}
+.st-sheet{width:100%;max-width:560px;max-height:90vh;overflow-y:auto;background:var(--modal);color:var(--txt);border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box}
+.st-sheet h3{margin:0 0 8px;font-size:18px}
+.st-sheet .q{font-size:13px;color:var(--mut);background:rgba(255,255,255,.07);border-radius:10px;padding:8px 10px;margin-bottom:10px;white-space:pre-wrap;word-break:break-word;max-height:120px;overflow:auto}
+
+/* Cheklangan admin uchun eski Admin Panel ekranidagi ortiqcha tugmalarni yashirish */
+body.staff-lim [data-a="power"],body.staff-lim .adm-pow{display:none!important}
+body.no-ban [data-a="ban"]{display:none!important}
+body.no-bc #admBroadcast{display:none!important}
+body.no-shop #admShop{display:none!important}
+body:not(.is-owner) #admStaff{display:none!important}

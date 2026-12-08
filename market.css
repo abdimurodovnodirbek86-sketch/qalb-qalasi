@@ -1,0 +1,17 @@
+/* ===== 🏪 Marketpleys paneli: do'konlar, tariflar, xabar shablonlari ===== */
+.mk-plans{display:grid;gap:8px;margin-top:6px}
+.mk-plan{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid var(--glass-b);background:transparent;color:var(--txt);border-radius:12px;padding:11px 12px;font:inherit;font-weight:800;font-size:14px}
+.mk-plan small{display:block;font-weight:600;color:var(--mut);font-size:12px}
+.mk-plan.on{border-color:var(--acc);background:rgba(255,211,107,.14)}
+.mk-tag{display:inline-block;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:900}
+.mk-tag.on{background:rgba(60,200,120,.18);color:#5fe3a1}
+.mk-tag.off{background:rgba(255,77,94,.18);color:#ff8a96}
+.mk-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.mk-stats div{background:rgba(255,255,255,.06);border-radius:10px;padding:8px;text-align:center;font-size:11px;color:var(--mut);font-weight:700}
+.mk-stats b{display:block;color:var(--txt);font-size:14px;margin-top:2px}
+.mk-btns{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.mk-tpl{display:block;width:100%;text-align:left;border:1px solid var(--glass-b);background:var(--glass);color:var(--txt);border-radius:14px;padding:11px 13px;margin-bottom:8px;font:inherit;font-size:13px;font-weight:700;line-height:1.35}
+.mk-tpl b{display:block;font-size:13px;margin-bottom:3px;color:var(--acc)}
+.mk-tpl.on{border-color:var(--acc);background:rgba(255,211,107,.12)}
+.mk-warn{font-size:12px;color:#ffb86b;font-weight:700;margin-top:6px}
+.mk-offer{white-space:pre-wrap;font-size:14px;line-height:1.5;background:rgba(255,255,255,.06);border-radius:12px;padding:12px}
