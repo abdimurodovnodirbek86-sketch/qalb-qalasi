@@ -207,6 +207,22 @@ module.exports = function mountShop(ctx) {
     res.json({ ok: true });
   }));
 
+  /* ---------- ❤️ Sevimlilar (wishlist) ---------- */
+  app.get('/api/shop/wishlist', needAuth, wrap(async (req, res) => {
+    res.json({ ok: true, ids: Object.keys((await db('GET', 'shop/wishlist/' + req.uid)) || {}) });
+  }));
+  app.post('/api/shop/wishlist', needAuth, wrap(async (req, res) => {
+    const pid = cleanId(req.body.pid);
+    if (!pid) return res.json({ ok: false });
+    const path = `shop/wishlist/${req.uid}/${pid}`;
+    if (!req.body.on) { await db('DELETE', path); return res.json({ ok: true }); }
+    if (!(await db('GET', 'shop/products/' + pid + '/name'))) return res.json({ ok: false, error: 'Kiyim topilmadi' });
+    const cur = (await db('GET', 'shop/wishlist/' + req.uid)) || {};
+    if (!cur[pid] && Object.keys(cur).length >= 200) return res.json({ ok: false, error: 'Sevimlilar soni chegaraga yetdi' });
+    await db('PUT', path, Date.now());
+    res.json({ ok: true });
+  }));
+
   /* ---------- Rasm yuklash (ImgBB) — Ega/admin va sotuvchilar uchun umumiy ---------- */
   async function uploadImage(buf) {
     if (!IMGBB_KEY) return { ok: false, error: "Server sozlanmagan: Render'ga IMGBB_API_KEY qo'shing" };

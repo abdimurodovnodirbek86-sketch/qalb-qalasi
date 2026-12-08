@@ -1,154 +1,203 @@
-/* ===== 🛍 DO'KON — Luxury Minimalist (oq-qaymoq + oltin + qora) ===== */
-/* Do'kon ochilganda body.shop-on qo'shiladi: butun interfeys yorug' uslubga o'tadi */
+/* ===== 🛍 DO'KON — Luxury Feminine Boutique (Zara · Dior · Victoria's Secret uslubi) =====
+   Marvarid oq #FFFDFB · pudra-pushti #FDF2F4 · shampan oltin #C5A059 · Rose Gold gradient #E8A598 → #C5898E
+   Shriftlar: Playfair Display (sarlavha) + Plus Jakarta Sans (matn) — index.html da ulangan */
+:root{--sh-pearl:#FFFDFB;--sh-blush:#FDF2F4;--sh-champ:#C5A059;--sh-champ-d:#9C7A35;--sh-ink:#3B2A30;--sh-mut:#8E7B80;--sh-line:#F1E4E6;
+  --sh-rose:linear-gradient(135deg,#E8A598,#C5898E);--sh-gold:linear-gradient(135deg,#EAD6A4,#C5A059);--sh-serif:'Playfair Display',Georgia,'Times New Roman',serif}
+
+/* Do'kon ochilganda butun interfeys marvarid-oq uslubga o'tadi */
 body.shop-on{
-  --txt:#16130f; --mut:#8a8173; --acc:#a8812f; --acc2:#c9a55c;
-  --glass:#fff; --glass-b:#e9e3d8; --bar:rgba(250,248,245,.94); --bar-b:#e9e3d8;
-  background:#FAF8F5; color:#16130f; padding-top:calc(56px + env(safe-area-inset-top));
+  --txt:#3B2A30; --mut:#8E7B80; --acc:#C5A059; --acc2:#E8A598;
+  --glass:#fff; --glass-b:#F1E4E6; --bar:rgba(255,253,251,.95); --bar-b:#F1E4E6;
+  background:#FFFDFB; color:#3B2A30; font-family:'Plus Jakarta Sans','Nunito',system-ui,sans-serif;
+  padding-top:calc(56px + env(safe-area-inset-top));
 }
 body.shop-on .bg,body.shop-on .ticker{display:none!important}
 body.shop-on.has-ticker{padding-top:calc(56px + env(safe-area-inset-top))}
-body.shop-on .logo{background:none;-webkit-background-clip:initial;background-clip:initial;color:#16130f}
-body.shop-on .logo-txt{letter-spacing:2px;text-transform:uppercase;font-size:13px}
-body.shop-on .pill,body.shop-on .chip{color:#16130f}
-body.shop-on .nav{background:rgba(250,248,245,.96);border-top:1px solid #e9e3d8}
-body.shop-on .nav button{color:#8a8173}
-body.shop-on .nav button.on{color:#16130f;background:#efe9dd}
+body.shop-on .logo{background:none;-webkit-background-clip:initial;background-clip:initial;color:#3B2A30}
+body.shop-on .logo-txt{font-family:var(--sh-serif);letter-spacing:1.5px;font-size:14px;font-weight:700}
+body.shop-on .pill,body.shop-on .chip{color:#3B2A30}
+body.shop-on .nav{background:rgba(255,253,251,.97);border-top:1px solid var(--sh-line);box-shadow:0 -6px 18px rgba(197,137,142,.10)}
+body.shop-on .nav button{color:#A8979B}
+body.shop-on .nav button.on{color:#B5707A;background:var(--sh-blush)}
 .nav.nav6 button{min-width:0;padding:4px 5px;flex:1}
 .nav.nav6 .ni{font-size:20px}
 
-#screen-shop{color:#16130f}
-.sh-wrap{padding-bottom:10px}
-.sh-head{display:flex;align-items:center;justify-content:space-between;margin:2px 2px 10px}
-.sh-title{font-size:22px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;margin:0}
-.sh-title small{display:block;font-size:11px;font-weight:700;letter-spacing:2px;color:#a8812f;margin-top:2px}
-.sh-iconbtn{border:1px solid #e0d9cb;background:#fff;color:#16130f;border-radius:50%;width:38px;height:38px;font-size:17px;font-weight:800}
-.sh-cats{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;margin:0 -14px;padding-left:14px;padding-right:14px;scrollbar-width:none}
-.sh-cats::-webkit-scrollbar{display:none}
-.sh-chip{flex:none;border:1px solid #e0d9cb;background:#fff;color:#4a4338;border-radius:99px;padding:8px 15px;font:inherit;font-size:13px;font-weight:800;white-space:nowrap}
-.sh-chip.on{background:#16130f;color:#e9c46a;border-color:#16130f}
-.sh-star-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:0;border-radius:16px;padding:12px 14px;margin:0 0 12px;background:linear-gradient(135deg,#16130f,#2c2417);color:#f1d48a;font:inherit;text-align:left}
-.sh-star-banner b{display:block;font-size:14px}
-.sh-star-banner span{font-size:12px;color:#cdbb92}
-.sh-star-banner i{font-style:normal;font-size:26px}
-.sh-promo-on{background:#fff7e0;border:1px dashed #c9a55c;border-radius:12px;padding:8px 12px;margin:0 0 12px;font-size:13px;font-weight:800;display:flex;justify-content:space-between;align-items:center;color:#6b5320}
-.sh-promo-on button{border:0;background:none;color:#a8812f;font:inherit;font-weight:900}
+#screen-shop{color:var(--sh-ink)}
+.sh-wrap{padding-bottom:12px;font-family:'Plus Jakarta Sans','Nunito',system-ui,sans-serif}
+.sh-head{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 12px}
+.sh-title{font-family:var(--sh-serif);font-size:27px;font-weight:700;letter-spacing:.5px;margin:0;color:var(--sh-ink);line-height:1.1}
+.sh-title small{display:block;font-family:'Plus Jakarta Sans',sans-serif;font-size:10.5px;font-weight:700;letter-spacing:3px;color:var(--sh-champ);margin-top:5px;text-transform:uppercase}
+.sh-hbtns{display:flex;gap:8px;align-items:center}
+.sh-iconbtn{position:relative;border:1px solid var(--sh-line);background:#fff;color:var(--sh-ink);border-radius:50%;width:40px;height:40px;font-size:17px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(197,137,142,.14);padding:0}
+.sh-iconbtn svg{width:19px;height:19px;fill:none;stroke:#C5898E;stroke-width:2}
+.sh-wbtn.on{border-color:var(--sh-champ);background:var(--sh-blush)}
+.sh-wbtn.on svg{fill:#E0435E;stroke:var(--sh-champ)}
+.sh-wcount{position:absolute;top:-4px;right:-4px;min-width:17px;height:17px;border-radius:9px;background:var(--sh-rose);color:#fff;font-size:10px;font-weight:800;line-height:17px;text-align:center;padding:0 4px;box-sizing:border-box}
 
-.sh-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.sh-card{background:#fff;border-radius:14px;overflow:hidden;border:1px solid #efe9de;box-shadow:0 2px 10px rgba(60,45,15,.05);cursor:pointer;display:flex;flex-direction:column}
+/* Kategoriyalar */
+.sh-cats{display:flex;gap:8px;overflow-x:auto;padding:2px 14px 12px;margin:0 -14px;scrollbar-width:none}
+.sh-cats::-webkit-scrollbar{display:none}
+.sh-chip{flex:none;border:1px solid var(--sh-line);background:#fff;color:#6F5C62;border-radius:99px;padding:9px 16px;font:inherit;font-size:13px;font-weight:700;white-space:nowrap;letter-spacing:.2px}
+.sh-chip.on{background:var(--sh-rose);color:#fff;border-color:transparent;box-shadow:0 4px 12px rgba(197,137,142,.35)}
+
+/* Yulduz-chegirma banneri */
+.sh-star-banner{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:1px solid #EAD6A4;border-radius:18px;padding:13px 15px;margin:0 0 12px;background:linear-gradient(135deg,#FFF6E4,#FDE8E4);color:#7A5A1E;font:inherit;text-align:left;box-shadow:0 4px 16px rgba(197,160,89,.16)}
+.sh-star-banner b{display:block;font-size:14px;font-weight:800;color:#8A6420}
+.sh-star-banner span{font-size:12px;color:#A58655}
+.sh-star-banner i{font-style:normal;font-size:26px}
+.sh-promo-on{background:var(--sh-blush);border:1px dashed var(--sh-champ);border-radius:14px;padding:9px 13px;margin:0 0 12px;font-size:13px;font-weight:700;display:flex;justify-content:space-between;align-items:center;color:#8A6420}
+.sh-promo-on button{border:0;background:none;color:#B5707A;font:inherit;font-weight:800}
+
+/* Katalog kartochkalari */
+.sh-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px}
+.sh-card{background:#fff;border-radius:18px;overflow:hidden;border:1px solid var(--sh-line);box-shadow:0 6px 20px rgba(197,137,142,.12);cursor:pointer;display:flex;flex-direction:column}
 .sh-card:active{transform:scale(.985)}
-.sh-img{position:relative;aspect-ratio:3/4;background:#f1ece2;overflow:hidden}
+.sh-img{position:relative;aspect-ratio:3/4;background:linear-gradient(160deg,#FBF0F0,#F6EADB);overflow:hidden}
 .sh-img img{width:100%;height:100%;object-fit:cover;display:block}
-.sh-badge{position:absolute;top:8px;left:8px;background:#16130f;color:#e9c46a;font-size:12px;font-weight:900;padding:4px 8px;border-radius:6px;letter-spacing:.3px;z-index:2}
-.sh-info{padding:9px 10px 11px}
-.sh-name{font-size:13px;font-weight:700;line-height:1.3;color:#16130f;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:34px}
-.sh-prices{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;margin-top:5px}
-.sh-new{font-size:15px;font-weight:900;color:#16130f}
-.sh-new.sale{color:#b3261e}
-.sh-old{font-size:12px;color:#9a9285;text-decoration:line-through}
-.sh-rate{font-size:11px;color:#a8812f;font-weight:800;margin-top:3px}
-.sh-empty{text-align:center;color:#8a8173;padding:40px 10px;font-weight:700}
-.sh-spin{width:34px;height:34px;border:3px solid #e9e3d8;border-top-color:#a8812f;border-radius:50%;margin:40px auto;animation:shspin .8s linear infinite}
+.sh-badge{position:absolute;top:10px;left:10px;background:var(--sh-rose);color:#fff;font-size:11.5px;font-weight:800;padding:4px 10px;border-radius:99px;letter-spacing:.3px;z-index:2;box-shadow:0 3px 8px rgba(197,137,142,.4)}
+.sh-info{padding:10px 11px 13px}
+.sh-name{font-size:13px;font-weight:600;line-height:1.3;color:var(--sh-ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:34px}
+.sh-prices{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;margin-top:6px}
+.sh-new{font-size:15px;font-weight:800;color:var(--sh-ink)}
+.sh-new.sale{color:#B5546B}
+.sh-old{font-size:12px;color:#A8979B;text-decoration:line-through}
+.sh-rate{font-size:11px;color:var(--sh-champ-d);font-weight:700;margin-top:3px}
+.sh-shoplbl{font-size:11px;font-weight:700;color:var(--sh-champ-d);margin-top:2px;letter-spacing:.2px}
+.sh-empty{text-align:center;color:var(--sh-mut);padding:44px 14px;font-weight:600;line-height:1.5}
+.sh-spin{width:34px;height:34px;border:3px solid var(--sh-line);border-top-color:var(--sh-champ);border-radius:50%;margin:44px auto;animation:shspin .8s linear infinite}
 @keyframes shspin{to{transform:rotate(360deg)}}
 
-/* Mahsulot sahifasi */
-.sh-back{border:0;background:none;color:#16130f;font:inherit;font-weight:800;font-size:14px;padding:4px 0 10px}
-.sh-gal{position:relative;margin:0 -14px 12px}
+/* ❤️ Sevimlilar yurakchasi */
+.sh-heart{position:absolute;top:9px;right:9px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(255,255,255,.93);box-shadow:0 3px 10px rgba(120,70,80,.2);display:flex;align-items:center;justify-content:center;padding:0;z-index:3;-webkit-tap-highlight-color:transparent}
+.sh-heart svg{width:20px;height:20px;fill:none;stroke:#C5898E;stroke-width:2;transition:transform .2s}
+.sh-heart.on{box-shadow:0 0 0 2px var(--sh-champ),0 3px 12px rgba(224,67,94,.35)}
+.sh-heart.on svg{fill:#E0435E;stroke:var(--sh-champ);animation:shpop .35s ease}
+.sh-heart.big{top:14px;right:16px;width:44px;height:44px}
+.sh-heart.big svg{width:24px;height:24px}
+@keyframes shpop{0%{transform:scale(.6)}60%{transform:scale(1.3)}100%{transform:scale(1)}}
+
+/* Mahsulot sahifasi: katta 3:4 galereya */
+.sh-back{border:0;background:none;color:var(--sh-ink);font:inherit;font-weight:700;font-size:14px;padding:4px 0 10px;letter-spacing:.3px}
+.sh-gal{position:relative;margin:0 -14px 14px;border-radius:0 0 28px 28px;overflow:hidden;box-shadow:0 10px 30px rgba(197,137,142,.22);background:#F6EADB}
 .sh-gal-track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .sh-gal-track::-webkit-scrollbar{display:none}
-.sh-gal-track img{flex:none;width:100%;aspect-ratio:3/4;object-fit:cover;scroll-snap-align:center;background:#f1ece2}
-.sh-dots{position:absolute;bottom:10px;left:0;right:0;display:flex;justify-content:center;gap:6px}
-.sh-dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.65);box-shadow:0 0 3px rgba(0,0,0,.35)}
-.sh-dots i.on{background:#16130f;box-shadow:0 0 0 1.5px #e9c46a}
-.sh-thumbs{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px;scrollbar-width:none}
-.sh-thumbs img{flex:none;width:52px;height:68px;object-fit:cover;border-radius:8px;border:2px solid transparent;opacity:.7}
-.sh-thumbs img.on{border-color:#16130f;opacity:1}
-.sh-pname{font-size:20px;font-weight:900;margin:2px 0 6px;line-height:1.25}
-.sh-ptotal{font-size:22px;font-weight:900}
-.sh-sec{font-size:12px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;color:#8a8173;margin:16px 0 8px}
-.sh-sizes,.sh-colors{display:flex;gap:8px;flex-wrap:wrap}
-.sh-size{min-width:46px;height:42px;padding:0 10px;border:1px solid #d9d1c1;background:#fff;border-radius:10px;font:inherit;font-weight:800;color:#16130f}
-.sh-size.on{background:#16130f;color:#e9c46a;border-color:#16130f}
-.sh-color{width:36px;height:36px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.5px #d9d1c1;padding:0}
-.sh-color.on{box-shadow:0 0 0 2.5px #16130f}
-.sh-selname{font-weight:700;color:#4a4338;font-size:13px;margin-left:4px}
-.sh-text{font-size:14px;line-height:1.55;color:#3a342a;white-space:pre-wrap}
-.sh-mat{font-size:13px;color:#6b6355;margin-top:6px}
-.sh-box{background:#fff;border:1px solid #efe9de;border-radius:14px;padding:12px;margin-top:10px}
+.sh-gal-track img{flex:none;width:100%;aspect-ratio:3/4;object-fit:cover;scroll-snap-align:center;background:#F6EADB;display:block}
+.sh-dots{position:absolute;bottom:14px;left:0;right:0;display:flex;justify-content:center;gap:6px}
+.sh-dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.7);box-shadow:0 0 3px rgba(0,0,0,.3)}
+.sh-dots i.on{background:var(--sh-champ);width:18px;border-radius:5px}
+.sh-count{position:absolute;bottom:14px;right:16px;background:rgba(59,42,48,.55);color:#fff;font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;backdrop-filter:blur(4px)}
+.sh-thumbs{display:flex;gap:8px;overflow-x:auto;margin-bottom:14px;scrollbar-width:none}
+.sh-thumbs img{flex:none;width:54px;height:72px;object-fit:cover;border-radius:12px;border:2px solid transparent;opacity:.7}
+.sh-thumbs img.on{border-color:var(--sh-champ);opacity:1}
+.sh-pname{font-family:var(--sh-serif);font-size:23px;font-weight:700;margin:2px 0 6px;line-height:1.25;color:var(--sh-ink)}
+.sh-ptotal{font-size:23px;font-weight:800}
+.sh-sec{font-size:11px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--sh-champ-d);margin:18px 0 9px}
+.sh-sizes,.sh-colors{display:flex;gap:9px;flex-wrap:wrap}
+.sh-size{min-width:48px;height:44px;padding:0 12px;border:1px solid #E7D5D8;background:#fff;border-radius:14px;font:inherit;font-weight:700;color:var(--sh-ink)}
+.sh-size.on{background:var(--sh-rose);color:#fff;border-color:transparent;box-shadow:0 4px 12px rgba(197,137,142,.4)}
+.sh-color{width:38px;height:38px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1.5px #E3D3D6,inset 0 0 0 1px rgba(0,0,0,.06);padding:0}
+.sh-color.on{box-shadow:0 0 0 2.5px var(--sh-champ),0 0 12px rgba(197,160,89,.65)}
+.sh-selname{font-weight:700;color:var(--sh-ink);font-size:13px;margin-left:4px;letter-spacing:0;text-transform:none}
+.sh-text{font-size:14px;line-height:1.6;color:#5A484E;white-space:pre-wrap}
+.sh-mat{font-size:13px;color:var(--sh-mut);margin-top:6px}
+.sh-box{background:#fff;border:1px solid var(--sh-line);border-radius:18px;padding:14px;margin-top:12px;box-shadow:0 4px 16px rgba(197,137,142,.08)}
 .sh-row{display:flex;justify-content:space-between;align-items:center;font-size:14px;padding:3px 0}
-.sh-row.tot{font-size:17px;font-weight:900;border-top:1px dashed #e0d9cb;margin-top:6px;padding-top:9px}
-.sh-promo-in{display:flex;gap:8px;margin-top:8px}
+.sh-row.tot{font-size:18px;font-weight:800;border-top:1px dashed #E7D5D8;margin-top:7px;padding-top:10px}
+.sh-promo-in{display:flex;gap:8px;margin-top:9px}
 .sh-promo-in input{flex:1}
-.shop-wrapin input,.sh-wrap input,.sh-wrap textarea,.sh-wrap select,.sh-modal input,.sh-modal textarea,.sh-modal select{width:100%;box-sizing:border-box;border:1px solid #d9d1c1;background:#fff;color:#16130f;border-radius:12px;padding:12px;font:inherit;font-size:15px;outline:none}
-.sh-wrap input:focus,.sh-wrap textarea:focus,.sh-modal input:focus,.sh-modal textarea:focus{border-color:#a8812f}
-.sh-wrap textarea,.sh-modal textarea{min-height:84px;resize:vertical}
-.sh-btn{display:block;width:100%;border:0;border-radius:14px;padding:15px;margin:10px 0 0;font:inherit;font-size:15px;font-weight:900;letter-spacing:.4px}
+
+/* Maydonlar */
+.sh-wrap input,.sh-wrap textarea,.sh-wrap select,.sh-modal input,.sh-modal textarea,.sh-modal select{width:100%;box-sizing:border-box;border:1px solid #E7D5D8;background:#fff;color:var(--sh-ink);border-radius:14px;padding:13px;font:inherit;font-size:15px;outline:none}
+.sh-wrap input:focus,.sh-wrap textarea:focus,.sh-modal input:focus,.sh-modal textarea:focus{border-color:var(--sh-champ);box-shadow:0 0 0 3px rgba(197,160,89,.18)}
+.sh-wrap textarea,.sh-modal textarea{min-height:88px;resize:vertical}
+.sh-wrap input[type=checkbox]{width:22px;height:22px;padding:0;accent-color:#C5898E}
+
+/* Tugmalar — qora tugmalar yo'q: Rose Gold / Shampan oltin / hoshiyali */
+.sh-btn{display:block;width:100%;border:0;border-radius:16px;padding:15px;margin:11px 0 0;font:inherit;font-size:15px;font-weight:800;letter-spacing:.3px}
 .sh-btn:active{transform:scale(.98)}
-.sh-btn.dark{background:#16130f;color:#e9c46a}
-.sh-btn.gold{background:linear-gradient(135deg,#e9c46a,#b8923a);color:#2a1d00}
-.sh-btn.line{background:#fff;color:#16130f;border:1.5px solid #16130f}
-.sh-btn.ghost{background:transparent;color:#8a8173;border:1px solid #d9d1c1}
-.sh-btn.sm{padding:10px;font-size:13px;margin-top:0;width:auto;display:inline-block;border-radius:10px}
+.sh-btn.dark{background:var(--sh-rose);color:#fff;box-shadow:0 8px 20px rgba(197,137,142,.38)}
+.sh-btn.gold{background:var(--sh-gold);color:#5A3F0F;box-shadow:0 8px 20px rgba(197,160,89,.32)}
+.sh-btn.line{background:#fff;color:var(--sh-champ-d);border:1.5px solid var(--sh-champ)}
+.sh-btn.ghost{background:transparent;color:var(--sh-mut);border:1px solid #E7D5D8}
+.sh-btn.sm{padding:10px 14px;font-size:13px;margin-top:0;width:auto;display:inline-block;border-radius:12px}
 .sh-btn[disabled]{opacity:.5}
 
-/* Izohlar */
-.sh-rv{background:#fff;border:1px solid #efe9de;border-radius:12px;padding:10px 12px;margin-bottom:8px}
-.sh-rv-h{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:800}
-.sh-rv-s{color:#c9992b;letter-spacing:1px}
-.sh-rv-t{font-size:14px;margin-top:4px;line-height:1.45;color:#3a342a;word-break:break-word}
-.sh-rv-d{font-size:11px;color:#9a9285;margin-top:4px;display:flex;gap:12px;align-items:center}
-.sh-rv-d button{border:0;background:none;color:#a8812f;font:inherit;font-weight:800;font-size:12px;padding:0}
+/* Sharhlar */
+.sh-rv{background:#fff;border:1px solid var(--sh-line);border-radius:16px;padding:11px 13px;margin-bottom:9px}
+.sh-rv-h{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700}
+.sh-rv-s{color:#D9A441;letter-spacing:1px}
+.sh-rv-t{font-size:14px;margin-top:4px;line-height:1.5;color:#5A484E;word-break:break-word}
+.sh-rv-d{font-size:11px;color:#A8979B;margin-top:5px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.sh-rv-d button{border:0;background:none;color:#B5707A;font:inherit;font-weight:700;font-size:12px;padding:0}
 .sh-stars-pick{display:flex;gap:6px;margin:6px 0}
-.sh-stars-pick button{border:0;background:none;font-size:30px;color:#d9d1c1;padding:0;line-height:1}
-.sh-stars-pick button.on{color:#c9992b}
+.sh-stars-pick button{border:0;background:none;font-size:31px;color:#E7D5D8;padding:0;line-height:1}
+.sh-stars-pick button.on{color:#D9A441}
 
 /* Oynalar */
-.sh-modal{position:fixed;inset:0;z-index:60;background:rgba(20,16,8,.55);display:flex;align-items:flex-end;justify-content:center;color:#16130f}
-.sh-sheet{width:100%;max-width:560px;max-height:92vh;overflow-y:auto;background:#FAF8F5;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));animation:shup .25s ease;box-sizing:border-box}
+.sh-modal{position:fixed;inset:0;z-index:60;background:rgba(70,35,45,.45);display:flex;align-items:flex-end;justify-content:center;color:var(--sh-ink)}
+.sh-sheet{width:100%;max-width:560px;max-height:92vh;overflow-y:auto;background:#FFFDFB;border-radius:28px 28px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));animation:shup .25s ease;box-sizing:border-box;box-shadow:0 -10px 40px rgba(197,137,142,.25)}
 @keyframes shup{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
-.sh-sheet h3{margin:0 0 4px;font-size:19px;font-weight:900}
-.sh-sheet p{margin:0 0 10px;color:#6b6355;font-size:13px}
-.sh-sheet label{display:block;font-size:12px;font-weight:800;color:#6b6355;margin:10px 0 5px}
-.sh-tier{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;border:1px solid #efe9de;border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.sh-sheet h3{margin:0 0 4px;font-family:var(--sh-serif);font-size:21px;font-weight:700}
+.sh-sheet p{margin:0 0 10px;color:var(--sh-mut);font-size:13px}
+.sh-sheet label{display:block;font-size:12px;font-weight:700;color:var(--sh-mut);margin:11px 0 5px}
+.sh-tier{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;border:1px solid var(--sh-line);border-radius:16px;padding:13px 15px;margin-bottom:9px}
 .sh-tier b{font-size:17px}
-.sh-tier span{font-size:12px;color:#8a8173;display:block}
-.sh-mycode{display:flex;justify-content:space-between;align-items:center;background:#fff7e0;border:1px dashed #c9a55c;border-radius:12px;padding:10px 12px;margin-bottom:6px;font-weight:900;letter-spacing:1px}
-.sh-mycode small{font-weight:800;color:#6b5320;letter-spacing:0}
+.sh-tier span{font-size:12px;color:var(--sh-mut);display:block}
+.sh-mycode{display:flex;justify-content:space-between;align-items:center;background:var(--sh-blush);border:1px dashed var(--sh-champ);border-radius:14px;padding:10px 12px;margin-bottom:7px;font-weight:800;letter-spacing:1px}
+.sh-mycode small{font-weight:700;color:#8A6420;letter-spacing:0}
 .sh-ok{text-align:center;padding:10px 0}
 .sh-ok .big{font-size:54px}
-.sh-code{display:inline-block;background:#16130f;color:#e9c46a;font-weight:900;font-size:24px;letter-spacing:3px;border-radius:12px;padding:10px 18px;margin:10px 0}
+.sh-code{display:inline-block;background:var(--sh-rose);color:#fff;font-weight:800;font-size:24px;letter-spacing:3px;border-radius:16px;padding:11px 20px;margin:10px 0;box-shadow:0 8px 20px rgba(197,137,142,.4)}
 
-/* Admin */
-.sh-adm-row{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid #efe9de;border-radius:12px;padding:8px;margin-bottom:8px}
-.sh-adm-row img{width:48px;height:64px;object-fit:cover;border-radius:8px;background:#f1ece2;flex:none}
-.sh-adm-row .nm{flex:1;min-width:0;font-size:13px;font-weight:800}
-.sh-adm-row .nm small{display:block;color:#8a8173;font-weight:700;margin-top:2px}
-.sh-adm-row .ac{display:flex;flex-direction:column;gap:5px}
-.sh-up-grid{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-.sh-up{position:relative;width:70px;height:92px;border-radius:10px;overflow:hidden;background:#f1ece2;border:1px solid #e0d9cb}
-.sh-up img{width:100%;height:100%;object-fit:cover}
-.sh-up button{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:13px;line-height:1;padding:0}
-.sh-up .pg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.7);font-size:11px;font-weight:900}
-.sh-pickers{display:flex;gap:6px;flex-wrap:wrap}
-.sh-pick{border:1px solid #d9d1c1;background:#fff;border-radius:9px;padding:8px 11px;font:inherit;font-weight:800;font-size:13px;color:#16130f}
-.sh-pick.on{background:#16130f;color:#e9c46a;border-color:#16130f}
-.sh-addcolor{display:flex;gap:8px;align-items:center;margin-top:8px}
-.sh-addcolor input[type=color]{width:46px;height:42px;padding:2px;flex:none}
-.sh-addcolor input[type=text]{flex:1}
-.sh-cchip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #d9d1c1;border-radius:99px;padding:4px 8px 4px 5px;font-size:12px;font-weight:800;margin:6px 6px 0 0}
-.sh-cchip i{width:16px;height:16px;border-radius:50%;border:1px solid #d9d1c1}
-.sh-cchip button{border:0;background:none;color:#8a8173;font-size:14px;padding:0 2px}
-.sh-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-
-/* ===== Ko'p sotuvchi: Instagram Stories uslubidagi do'konlar filtri ===== */
-.sh-stories{display:flex;gap:14px;overflow-x:auto;margin:0 -14px 10px;padding:2px 14px 4px;scrollbar-width:none}
+/* Stories uslubidagi do'konlar filtri */
+.sh-stories{display:flex;gap:14px;overflow-x:auto;margin:0 -14px 12px;padding:2px 14px 4px;scrollbar-width:none}
 .sh-stories::-webkit-scrollbar{display:none}
-.sh-story{flex:none;width:68px;border:0;background:none;padding:0;font:inherit;color:#16130f;text-align:center}
-.sh-story .ring{display:block;width:62px;height:62px;border-radius:50%;padding:2.5px;margin:0 auto;background:#d9d1c1}
-.sh-story.on .ring{background:conic-gradient(#e9c46a,#b8923a,#16130f,#e9c46a)}
-.sh-story .av{display:flex;width:100%;height:100%;border-radius:50%;background:#fff;border:2.5px solid #FAF8F5;align-items:center;justify-content:center;font-size:22px;font-weight:900;color:#a8812f;box-sizing:border-box}
-.sh-story small{display:block;margin-top:5px;font-size:11px;font-weight:800;line-height:1.15;max-height:26px;overflow:hidden;color:#4a4338}
-.sh-story.on small{color:#16130f}
-.sh-shoplbl{font-size:11px;font-weight:800;color:#a8812f;margin-top:2px}
-.sh-chk{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:14px;font-weight:800;line-height:1.3}
-.sh-chk input{width:22px;height:22px;flex:none;margin:1px 0 0;padding:0;accent-color:#16130f}
-.sh-chk small{font-weight:600;color:#8a8173;font-size:12px}
+.sh-story{flex:none;width:70px;border:0;background:none;padding:0;font:inherit;color:var(--sh-ink);text-align:center}
+.sh-story .ring{display:block;width:64px;height:64px;border-radius:50%;padding:2.5px;margin:0 auto;background:#EBDDE0}
+.sh-story.on .ring{background:conic-gradient(#E8A598,#C5A059,#C5898E,#E8A598)}
+.sh-story .av{display:flex;width:100%;height:100%;border-radius:50%;background:var(--sh-blush);border:2.5px solid #FFFDFB;align-items:center;justify-content:center;font-family:var(--sh-serif);font-size:23px;font-weight:700;color:#B5707A;box-sizing:border-box}
+.sh-story small{display:block;margin-top:5px;font-size:11px;font-weight:700;line-height:1.15;max-height:26px;overflow:hidden;color:#8E7B80}
+.sh-story.on small{color:var(--sh-ink)}
+.sh-chk{display:flex;gap:10px;align-items:flex-start;margin-top:15px;font-size:14px;font-weight:700;line-height:1.3}
+.sh-chk input{width:22px;height:22px;flex:none;margin:1px 0 0;padding:0}
+.sh-chk small{font-weight:600;color:var(--sh-mut);font-size:12px}
+
+/* ===== Sotuvchi / admin: kiyim qo'shish ===== */
+.sh-adm-row{display:flex;gap:11px;align-items:center;background:#fff;border:1px solid var(--sh-line);border-radius:16px;padding:9px;margin-bottom:9px;box-shadow:0 4px 14px rgba(197,137,142,.08)}
+.sh-adm-row img{width:50px;height:67px;object-fit:cover;border-radius:10px;background:#F6EADB;flex:none}
+.sh-adm-row .nm{flex:1;min-width:0;font-size:13px;font-weight:700}
+.sh-adm-row .nm small{display:block;color:var(--sh-mut);font-weight:600;margin-top:2px}
+.sh-adm-row .ac{display:flex;flex-direction:column;gap:5px}
+
+/* 📸 Galereyadan rasm tanlash — pushti-oltin hoshiyali nafis tugma */
+.sh-file{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.sh-upbtn{display:block;text-align:center;cursor:pointer;border:2px solid transparent;border-radius:20px;padding:18px 14px;
+  background:linear-gradient(#FFF7F5,#FFF7F5) padding-box,linear-gradient(135deg,#E8A598,#C5A059,#C5898E) border-box;box-shadow:0 6px 18px rgba(197,137,142,.18)}
+.sh-upbtn:active{transform:scale(.985)}
+.sh-upbtn .ic{display:block;font-size:30px;margin-bottom:4px}
+.sh-upbtn b{display:block;font-size:15px;font-weight:800;color:#9C5B66}
+.sh-upbtn small{display:block;margin-top:3px;font-size:12px;color:var(--sh-mut);font-weight:600}
+.sh-up-grid{display:flex;gap:9px;flex-wrap:wrap;margin-top:11px}
+.sh-up{position:relative;width:72px;height:96px;border-radius:14px;overflow:hidden;background:#F6EADB;border:1px solid var(--sh-line)}
+.sh-up img{width:100%;height:100%;object-fit:cover}
+.sh-up button{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(59,42,48,.7);color:#fff;font-size:13px;line-height:1;padding:0}
+.sh-up .pg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,253,251,.8);font-size:11px;font-weight:800;color:#9C5B66}
+
+/* Narx maslahati va ogohlantirish */
+.sh-hint{font-size:12px;line-height:1.45;color:#8A6420;background:#FFF8E8;border:1px solid #F1E2BD;border-radius:12px;padding:8px 11px;margin-top:8px}
+.sh-fix{border:0;background:var(--sh-rose);color:#fff;font:inherit;font-size:12px;font-weight:800;border-radius:99px;padding:4px 11px;margin-left:4px}
+
+/* O'lcham va ranglar tanlash (admin) */
+.sh-pickers{display:flex;gap:7px;flex-wrap:wrap}
+.sh-pick{border:1px solid #E7D5D8;background:#fff;border-radius:12px;padding:9px 13px;font:inherit;font-weight:700;font-size:13px;color:var(--sh-ink)}
+.sh-pick.on{background:var(--sh-rose);color:#fff;border-color:transparent}
+.sh-presets{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:6px}
+.sh-preset{display:inline-flex;align-items:center;gap:7px;border:1px solid #E7D5D8;background:#fff;border-radius:99px;padding:6px 12px 6px 7px;font:inherit;font-size:12.5px;font-weight:700;color:var(--sh-ink)}
+.sh-preset i{width:19px;height:19px;border-radius:50%;border:1px solid rgba(0,0,0,.12);display:inline-block}
+.sh-addcolor{display:flex;gap:8px;align-items:center;margin-top:8px}
+.sh-addcolor input[type=color]{width:48px;height:44px;padding:2px;flex:none;border-radius:12px}
+.sh-addcolor input[type=text]{flex:1}
+.sh-cchip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #E7D5D8;border-radius:99px;padding:4px 8px 4px 5px;font-size:12px;font-weight:700;margin:7px 7px 0 0}
+.sh-cchip i{width:17px;height:17px;border-radius:50%;border:1px solid rgba(0,0,0,.12)}
+.sh-cchip button{border:0;background:none;color:var(--sh-mut);font-size:14px;padding:0 2px}
+.sh-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}

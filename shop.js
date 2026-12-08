@@ -4,12 +4,39 @@
   'use strict';
   // Do'kon admini: Ega yoki canManageShop huquqi bor admin
   const shopAdm = () => !!(S.mode === 'seller' || window.__admin || (window.__staff && (window.__staff.owner || (window.__staff.perms && window.__staff.perms.canManageShop))));
-  const CATS = [['all', 'Barchasi'], ['dress', "Ko'ylaklar"], ['outer', 'Ustki kiyim'], ['shoes', 'Oyoq kiyim'], ['acc', 'Aksessuarlar'], ['sale', 'Chegirmalar']];
+  const CATS = [['all', 'Barchasi'], ['wish', 'Sevimlilar'], ['dress', "Ko'ylaklar"], ['outer', 'Ustki kiyim'], ['shoes', 'Oyoq kiyim'], ['acc', 'Aksessuarlar'], ['sale', 'Chegirmalar']];
   const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
   const S = { active: false, view: 'list', cat: 'all', pid: null, products: null, cfg: { seller: '', tiers: { 100: 5, 300: 10, 500: 15 }, upload: false }, promo: null, size: '', color: '', form: null, up: 0, rv: 5, modal: null, prevHeader: null, mode: 'staff', sellers: [], seller: 'all', mainName: 'Qalb Collection', tab: 'items' };
   try { const pr = JSON.parse(sessionStorage.getItem('sh_promo') || 'null'); if (pr && pr.code) S.promo = pr; } catch (e) {}
 
-  const fmt = n => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + " so'm";
+  /* ----- 💰 Narx formati: 230000 -> "230 000 so‘m" ----- */
+  const spaced = v => String(v == null ? '' : v).replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const formatPrice = n => spaced(Math.round(n || 0)).replace(/ /g, '\u00A0') + '\u00A0so‘m';
+  const fmt = formatPrice;
+  window.formatPrice = formatPrice;
+  const priceHint = f => {
+    const w = [];
+    [['price', 'Yangi'], ['oldPrice', 'Eski']].forEach(([k, nm]) => { const n = +f[k]; if (n > 0 && n < 1000) w.push(`⚠️ ${spaced(n)} so‘m — ${nm} narx juda kichik. <button class="sh-fix" data-a="x1000" data-k="${k}">${spaced(n * 1000)} so‘m qilish</button>`); });
+    return w.length ? w.join('<br>') : 'Masalan: 250 000 — narxni so‘mda, to‘liq yozing';
+  };
+  /* ----- 🎨 Rang nomi -> haqiqiy rang ----- */
+  const COLOR_NAMES = { oq: '#FFFFFF', qora: '#1B1B1B', pushti: '#F4A6C0', bej: '#E3CFAE', qizil: '#D7263D', yashil: '#2E8B57', kok: '#2F6FD0', sariq: '#F6D44B', kulrang: '#A7A7A7', binafsha: '#8E5BB5', jigarrang: '#7B4B2A', moviy: '#7EC8F2', krem: '#F5EBD7', oltin: '#C5A059', kumush: '#C9CCD1', zangori: '#3AA6B9', olovrang: '#F2933B', xaki: '#8A8F5B', sholi: '#7A1F3D', ravshan: '#FF6FA5' };
+  const COLOR_PRESETS = ['Oq', 'Qora', 'Pushti', 'Bej', 'Qizil', 'Yashil', 'Ko‘k', 'Sariq'];
+  const mix = (hex, to, k) => { const n = parseInt(hex.slice(1), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => Math.round(v + (to - v) * k)); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
+  function nameHex(name) {
+    const n = String(name || '').toLowerCase().replace(/[‘’ʻʼ'`´]/g, '');
+    const key = Object.keys(COLOR_NAMES).find(k => n.includes(k)); if (!key) return '';
+    const h = COLOR_NAMES[key];
+    return /\b(toq|tund)/.test(n) ? mix(h, 0, 0.3) : /\b(och|ochiq|nozik)/.test(n) ? mix(h, 255, 0.45) : h;
+  }
+  const colorHex = c => nameHex(c && c.n) || (c && c.h) || '#cccccc';
+  /* ----- ❤️ Sevimlilar (localStorage + Firebase) ----- */
+  const HEART = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
+  const WK = 'sh_wish';
+  const loadWish = () => { try { return new Set(JSON.parse(localStorage.getItem(WK) || '[]')); } catch (e) { return new Set(); } };
+  S.wish = loadWish();
+  const saveWish = () => { try { localStorage.setItem(WK, JSON.stringify([...S.wish])); } catch (e) {} };
+  const wishCount = () => (S.products || []).filter(p => S.wish.has(p.id)).length;
   const disc = p => (p.oldPrice > p.price ? Math.round((1 - p.price / p.oldPrice) * 100) : 0);
   const promoFor = p => (S.promo && (!S.promo.pid || S.promo.pid === (p && p.id)) ? S.promo : null);   // guruh promokodlari faqat o'z kiyimiga
   const final = p => Math.round(p.price * (100 - (promoFor(p) ? S.promo.pct : 0)) / 100);
@@ -17,6 +44,30 @@
   const root = () => $('#shopRoot');
   const prod = id => (S.products || []).find(p => p.id === id);
   const catName = k => (CATS.find(c => c[0] === k) || [0, ''])[1];
+  function refreshWishUI() {
+    $$('.sh-heart').forEach(b => b.classList.toggle('on', S.wish.has(b.dataset.id)));
+    $$('.sh-wcount').forEach(b => { b.textContent = wishCount(); });
+    $$('.sh-chip[data-k="wish"]').forEach(b => { b.textContent = `❤️ Sevimlilar (${wishCount()})`; });
+  }
+  function toggleWish(id) {
+    const on = !S.wish.has(id);
+    on ? S.wish.add(id) : S.wish.delete(id);
+    saveWish(); hap();
+    apiX('/api/shop/wishlist', 'POST', { pid: id, on }).catch(() => {});
+    if (S.view === 'list' && S.cat === 'wish' && !on) return render();
+    refreshWishUI();
+  }
+  async function syncWish() {
+    try {
+      const r = await apiX('/api/shop/wishlist'); if (!r || !r.ok) return;
+      let synced = false; try { synced = localStorage.getItem('sh_wish_synced') === '1'; } catch (e) {}
+      if (!synced && !(r.ids || []).length && S.wish.size) [...S.wish].forEach(id => apiX('/api/shop/wishlist', 'POST', { pid: id, on: true }).catch(() => {}));   // birinchi marta: mahalliy ro'yxatni serverga ko'chirish
+      else S.wish = new Set(r.ids || []);
+      try { localStorage.setItem('sh_wish_synced', '1'); } catch (e) {}
+      saveWish();
+      (S.view === 'list' && S.cat === 'wish') ? render() : refreshWishUI();
+    } catch (e) {}
+  }
   const hap = () => { try { tg.HapticFeedback.impactOccurred('light'); } catch (e) {} };
 
   async function api(path, method, body) {
@@ -30,7 +81,7 @@
   function headerColor(on) {
     try {
       if (!tg || !tg.setHeaderColor) return;
-      if (on) { if (S.prevHeader === null) S.prevHeader = tg.headerColor || '#0b1030'; tg.setHeaderColor('#FAF8F5'); }
+      if (on) { if (S.prevHeader === null) S.prevHeader = tg.headerColor || '#0b1030'; tg.setHeaderColor('#FFFDFB'); }
       else if (S.prevHeader !== null) { tg.setHeaderColor(S.prevHeader); S.prevHeader = null; }
     } catch (e) {}
   }
@@ -58,6 +109,7 @@
     const [pr, cf] = await Promise.all([api(sm ? '/api/seller/products' : '/api/shop/products'), api('/api/shop/config')]);
     if (!pr.ok) { root().innerHTML = '<div class="sh-empty">Do\'kon yuklanmadi 😔<br><br><button class="sh-btn dark" data-a="retry">Qayta urinish</button></div>'; return; }
     S.products = pr.products || []; S.sellers = pr.sellers || []; S.seller = 'all';
+    if (!sm) syncWish();
     if (pr.mainName) S.mainName = pr.mainName;
     if (cf.ok) S.cfg = { seller: cf.seller || '', tiers: cf.tiers || S.cfg.tiers, upload: !!cf.upload };
     if (sm) { S.tab = 'items'; return go('admin'); }
@@ -91,18 +143,19 @@
 
   /* ===================== 1. RO'YXAT ===================== */
   function vList() {
-    const items = (S.products || []).filter(p => S.cat === 'all' ? true : S.cat === 'sale' ? p.oldPrice > p.price : p.cat === S.cat).filter(p => S.seller === 'all' || (p.sellerId || 'main') === S.seller);
+    const items = (S.products || []).filter(p => S.cat === 'all' ? true : S.cat === 'wish' ? S.wish.has(p.id) : S.cat === 'sale' ? p.oldPrice > p.price : p.cat === S.cat).filter(p => S.seller === 'all' || (p.sellerId || 'main') === S.seller);
     const bal = meData.stars || 0;
     return `
     <div class="sh-head">
       <h2 class="sh-title">Do'kon<small>QALB COLLECTION</small></h2>
-      ${shopAdm() ? '<button class="sh-iconbtn" data-a="admin" aria-label="Boshqarish">⚙️</button>' : ''}
+      <div class="sh-hbtns"><button class="sh-iconbtn sh-wbtn${S.cat === 'wish' ? ' on' : ''}" data-a="cat" data-k="${S.cat === 'wish' ? 'all' : 'wish'}" aria-label="Sevimlilar">${HEART}<b class="sh-wcount">${wishCount()}</b></button>
+      ${shopAdm() ? '<button class="sh-iconbtn" data-a="admin" aria-label="Boshqarish">⚙️</button>' : ''}</div>
     </div>
     ${stories()}
-    <div class="sh-cats">${CATS.map(c => `<button class="sh-chip${S.cat === c[0] ? ' on' : ''}" data-a="cat" data-k="${c[0]}">${esc(c[1])}</button>`).join('')}</div>
+    <div class="sh-cats">${CATS.map(c => `<button class="sh-chip${S.cat === c[0] ? ' on' : ''}" data-a="cat" data-k="${c[0]}">${esc(c[0] === 'wish' ? `❤️ Sevimlilar (${wishCount()})` : c[1])}</button>`).join('')}</div>
     <button class="sh-star-banner" data-a="promoModal"><div><b>⭐ Yulduzlar bilan chegirma olish</b><span>${Object.entries(S.cfg.tiers).map(([c, p]) => `${c}⭐ = ${p}%`).join(' · ')} · sizda ${bal} ⭐</span></div><i>🎟</i></button>
     ${S.promo ? `<div class="sh-promo-on"><span>🎟 ${esc(S.promo.code)} · −${S.promo.pct}% faol</span><button data-a="promoOff">Bekor</button></div>` : ''}
-    ${items.length ? `<div class="sh-grid">${items.map(card).join('')}</div>` : '<div class="sh-empty">Bu bo\'limda hozircha kiyim yo\'q ✨</div>'}`;
+    ${items.length ? `<div class="sh-grid">${items.map(card).join('')}</div>` : (S.cat === 'wish' ? '<div class="sh-empty">❤️ Hali sevimli kiyim yo\'q<br><small>Yoqqan kiyimingizdagi yurakchani bosing</small></div>' : '<div class="sh-empty">Bu bo\'limda hozircha kiyim yo\'q ✨</div>')}`;
   }
   function stories() {
     const list = [{ id: 'all', name: 'Barchasi' }, ...(S.sellers.length ? [{ id: 'main', name: S.mainName }] : []), ...S.sellers.map(x => ({ id: x.id, name: x.shopName }))];
@@ -112,7 +165,7 @@
   function card(p) {
     const d = disc(p), rt = p.rating && p.rating.cnt ? `<div class="sh-rate">★ ${p.rating.avg} (${p.rating.cnt})</div>` : '';
     return `<div class="sh-card" data-a="open" data-id="${esc(p.id)}">
-      <div class="sh-img">${d ? `<span class="sh-badge">-${d}%</span>` : ''}<img loading="lazy" src="${esc((p.images || [])[0] || '')}" alt=""></div>
+      <div class="sh-img">${d ? `<span class="sh-badge">-${d}%</span>` : ''}<button class="sh-heart${S.wish.has(p.id) ? ' on' : ''}" data-a="heart" data-id="${esc(p.id)}" aria-label="Sevimlilarga">${HEART}</button><img loading="lazy" src="${esc((p.images || [])[0] || '')}" alt=""></div>
       <div class="sh-info"><div class="sh-name">${esc(p.name)}</div>${S.sellers.length ? `<div class="sh-shoplbl">🏪 ${esc(p.shopName || '')}</div>` : ''}
         <div class="sh-prices"><span class="sh-new${d ? ' sale' : ''}">${fmt(p.price)}</span>${d ? `<span class="sh-old">${fmt(p.oldPrice)}</span>` : ''}</div>${rt}</div></div>`;
   }
@@ -123,16 +176,16 @@
     const d = disc(p), imgs = p.images || [];
     return `
     <button class="sh-back" data-a="back">← Do'kon</button>
-    <div class="sh-gal">${d ? `<span class="sh-badge" style="top:12px;left:26px">-${d}%</span>` : ''}
+    <div class="sh-gal">${d ? `<span class="sh-badge" style="top:14px;left:14px">-${d}%</span>` : ''}<button class="sh-heart big${S.wish.has(p.id) ? ' on' : ''}" data-a="heart" data-id="${esc(p.id)}" aria-label="Sevimlilarga">${HEART}</button>${imgs.length > 1 ? `<span class="sh-count" id="shCount">1/${imgs.length}</span>` : ''}
       <div class="sh-gal-track" id="shTrack">${imgs.map(u => `<img src="${esc(u)}" alt="">`).join('')}</div>
       ${imgs.length > 1 ? `<div class="sh-dots" id="shDots">${imgs.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}</div>
     ${imgs.length > 1 ? `<div class="sh-thumbs" id="shThumbs">${imgs.map((u, i) => `<img src="${esc(u)}" data-a="thumb" data-i="${i}" class="${i ? '' : 'on'}" alt="">`).join('')}</div>` : ''}
     <h2 class="sh-pname">${esc(p.name)}</h2>
     ${p.shopName ? `<div class="sh-shoplbl" style="margin:-2px 0 6px">🏪 ${esc(p.shopName)}</div>` : ''}
-    <div class="sh-prices"><span class="sh-ptotal${d ? ' sale' : ''}" style="${d ? 'color:#b3261e' : ''}">${fmt(p.price)}</span>${d ? `<span class="sh-old" style="font-size:15px">${fmt(p.oldPrice)}</span>` : ''}</div>
+    <div class="sh-prices"><span class="sh-ptotal${d ? ' sale' : ''}" style="${d ? 'color:#C0394F' : ''}">${fmt(p.price)}</span>${d ? `<span class="sh-old" style="font-size:15px">${fmt(p.oldPrice)}</span>` : ''}</div>
     ${p.rating && p.rating.cnt ? `<div class="sh-rate" style="font-size:13px">★ ${p.rating.avg} · ${p.rating.cnt} ta sharh</div>` : ''}
     ${(p.colors || []).length ? `<div class="sh-sec">Rang: <span class="sh-selname" id="shColName">${esc(S.color || 'tanlang')}</span></div>
-      <div class="sh-colors">${p.colors.map(c => `<button class="sh-color${S.color === c.n ? ' on' : ''}" style="background:${esc(c.h)}" data-a="color" data-n="${esc(c.n)}" aria-label="${esc(c.n)}"></button>`).join('')}</div>` : ''}
+      <div class="sh-colors">${p.colors.map(c => `<button class="sh-color${S.color === c.n ? ' on' : ''}" style="background:${esc(colorHex(c))}" data-a="color" data-n="${esc(c.n)}" aria-label="${esc(c.n)}"></button>`).join('')}</div>` : ''}
     ${(p.sizes || []).length ? `<div class="sh-sec">O'lcham</div>
       <div class="sh-sizes">${p.sizes.map(s => `<button class="sh-size${S.size === s ? ' on' : ''}" data-a="size" data-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : ''}
     <div class="sh-box" id="shPrice">${priceBox(p)}</div>
@@ -157,6 +210,7 @@
     const t = $('#shTrack'); if (!t) return;
     t.addEventListener('scroll', () => {
       const i = Math.round(t.scrollLeft / t.clientWidth);
+      const cn = $('#shCount'); if (cn) cn.textContent = (i + 1) + '/' + t.children.length;
       $$('#shDots i').forEach((d, k) => d.classList.toggle('on', k === i));
       $$('#shThumbs img').forEach((d, k) => d.classList.toggle('on', k === i));
     }, { passive: true });
@@ -301,17 +355,20 @@
       <h2 class="sh-title" style="margin-bottom:10px">${f.id ? '✏️ Tahrirlash' : '➕ Yangi kiyim'}</h2>
       <div class="sh-box" style="margin-top:0">
         <label class="sh-sec" style="margin-top:0">Rasmlar (telefon galereyasidan)</label>
-        <input id="shFile" type="file" accept="image/*" multiple style="padding:10px">
+        <label class="sh-upbtn" for="shFile"><span class="ic">📸</span><b>Galereyadan libos rasmlarini tanlash</b><small>Bir nechta rasmni birdan tanlash mumkin</small></label>
+        <input id="shFile" class="sh-file" type="file" accept="image/*" multiple>
         <div class="sh-up-grid" id="upGrid">${upGrid()}</div>
         <label class="sh-sec">Nomi</label><input data-f="name" type="text" maxlength="80" value="${esc(f.name)}" placeholder="Masalan: Ipak midi ko'ylak">
-        <label class="sh-sec">Kategoriya</label><select data-f="cat">${CATS.filter(c => c[0] !== 'all' && c[0] !== 'sale').map(c => `<option value="${c[0]}"${f.cat === c[0] ? ' selected' : ''}>${esc(c[1])}</option>`).join('')}</select>
-        <div class="sh-two"><div><label class="sh-sec">Eski narx (so'm)</label><input data-f="oldPrice" type="text" inputmode="numeric" value="${esc(f.oldPrice)}" placeholder="450000"></div>
-        <div><label class="sh-sec">Yangi narx (so'm)</label><input data-f="price" type="text" inputmode="numeric" value="${esc(f.price)}" placeholder="337500"></div></div>
-        <div class="mut" id="shDiscHint" style="font-size:12px;margin-top:4px;color:#8a8173">${discHint(f)}</div>
+        <label class="sh-sec">Kategoriya</label><select data-f="cat">${CATS.filter(c => !['all', 'sale', 'wish'].includes(c[0])).map(c => `<option value="${c[0]}"${f.cat === c[0] ? ' selected' : ''}>${esc(c[1])}</option>`).join('')}</select>
+        <div class="sh-two"><div><label class="sh-sec">Eski narx (so'm)</label><input data-f="oldPrice" type="text" inputmode="numeric" value="${esc(spaced(f.oldPrice))}" placeholder="Masalan: 350 000"></div>
+        <div><label class="sh-sec">Yangi narx (so'm)</label><input data-f="price" type="text" inputmode="numeric" value="${esc(spaced(f.price))}" placeholder="Masalan: 250 000"></div></div>
+        <div class="mut" id="shDiscHint" style="font-size:12px;margin-top:4px">${discHint(f)}</div>
+        <div class="sh-hint" id="shPriceHint">${priceHint(f)}</div>
         <label class="sh-sec">Mavjud o'lchamlar</label>
         <div class="sh-pickers" id="szPick">${sizePick(f)}</div>
         <div class="sh-addcolor"><input id="szCustom" type="text" maxlength="8" placeholder="Boshqa (masalan 38)"><button class="sh-btn sm dark" data-a="szAdd">+</button></div>
         <label class="sh-sec">Ranglar</label>
+        <div class="sh-presets">${COLOR_PRESETS.map(n => `<button class="sh-preset" data-a="clPreset" data-n="${esc(n)}"><i style="background:${esc(nameHex(n))}"></i>${esc(n)}</button>`).join('')}</div>
         <div id="clList">${colorChips(f)}</div>
         <div class="sh-addcolor"><input id="clHex" type="color" value="#111111"><input id="clName" type="text" maxlength="30" placeholder="Rang nomi (Qora)"><button class="sh-btn sm dark" data-a="clAdd">+</button></div>
         <label class="sh-sec">Mato</label><input data-f="material" type="text" maxlength="200" value="${esc(f.material)}" placeholder="Masalan: 95% ipak, 5% elastan">
@@ -322,7 +379,7 @@
   }
   const upGrid = () => { const f = S.form; return f.images.map((u, i) => `<div class="sh-up"><img src="${esc(u)}" alt=""><button data-a="imgDel" data-i="${i}">×</button></div>`).join('') + (S.up ? `<div class="sh-up"><div class="pg">${S.up} ta...</div></div>` : ''); };
   const sizePick = f => [...new Set([...SIZES, ...f.sizes])].map(s => `<button class="sh-pick${f.sizes.includes(s) ? ' on' : ''}" data-a="szTog" data-s="${esc(s)}">${esc(s)}</button>`).join('');
-  const colorChips = f => f.colors.map((c, i) => `<span class="sh-cchip"><i style="background:${esc(c.h)}"></i>${esc(c.n)}<button data-a="clDel" data-i="${i}">×</button></span>`).join('') || '<span style="font-size:12px;color:#8a8173">Hali rang qo\'shilmagan</span>';
+  const colorChips = f => f.colors.map((c, i) => `<span class="sh-cchip"><i style="background:${esc(colorHex(c))}"></i>${esc(c.n)}<button data-a="clDel" data-i="${i}">×</button></span>`).join('') || '<span style="font-size:12px;color:#8a8173">Hali rang qo\'shilmagan</span>';
   const discHint = f => { const o = +f.oldPrice, n = +f.price; return o > n && n > 0 ? `Chegirma yorlig'i: -${Math.round((1 - n / o) * 100)}%` : "Eski narx bo'sh bo'lsa, chegirma yorlig'i chiqmaydi"; };
 
   function compress(file) {
@@ -410,6 +467,7 @@
   /* ---------- asosiy hodisalar ---------- */
   async function act(a, b) {
     const id = b.dataset.id;
+    if (a === 'heart') return toggleWish(id);
     if (a === 'retry') return shopOpen();
     if (a === 'back') return S.mode === 'seller' ? menuView() : go('list');
     if (a === 'seller') { S.seller = id; return render(); }
@@ -438,6 +496,8 @@
     /* admin */
     if (!shopAdm()) return;
     if (a === 'admin') return go('admin');
+    if (a === 'x1000') { const k = b.dataset.k, f = S.form; f[k] = String((+f[k] || 0) * 1000); const inp = $(`[data-f="${k}"]`); if (inp) inp.value = spaced(f[k]); const h = $('#shDiscHint'); if (h) h.textContent = discHint(f); const ph = $('#shPriceHint'); if (ph) ph.innerHTML = priceHint(f); return; }
+    if (a === 'clPreset') { const n = b.dataset.n; if (!S.form.colors.some(c => c.n === n)) S.form.colors.push({ n, h: nameHex(n) }); return ($('#clList').innerHTML = colorChips(S.form)); }
     if (a === 'tab') { S.tab = b.dataset.k; return render(); }
     if (a === 'ordSt') { const r = await api('/api/seller/order-status', 'POST', { id, status: b.dataset.st }); if (r.ok) { toast('✅ Holat yangilandi'); loadOrders(); } return; }
     if (a === 'newItem') { S.form = blankForm(); return go('adminForm'); }
@@ -447,7 +507,7 @@
     if (a === 'imgDel') { S.form.images.splice(+b.dataset.i, 1); return ($('#upGrid').innerHTML = upGrid()); }
     if (a === 'szTog') { const f = S.form, s = b.dataset.s, i = f.sizes.indexOf(s); i < 0 ? f.sizes.push(s) : f.sizes.splice(i, 1); return ($('#szPick').innerHTML = sizePick(f)); }
     if (a === 'szAdd') { const v = ($('#szCustom').value || '').trim().toUpperCase().slice(0, 8); if (!v) return; if (!S.form.sizes.includes(v)) S.form.sizes.push(v); $('#szCustom').value = ''; return ($('#szPick').innerHTML = sizePick(S.form)); }
-    if (a === 'clAdd') { const n = ($('#clName').value || '').trim(); if (!n) return toast('Rang nomini yozing'); S.form.colors.push({ n, h: $('#clHex').value }); $('#clName').value = ''; return ($('#clList').innerHTML = colorChips(S.form)); }
+    if (a === 'clAdd') { const n = ($('#clName').value || '').trim(); if (!n) return toast('Rang nomini yozing'); S.form.colors.push({ n, h: nameHex(n) || $('#clHex').value }); $('#clName').value = ''; return ($('#clList').innerHTML = colorChips(S.form)); }
     if (a === 'clDel') { S.form.colors.splice(+b.dataset.i, 1); return ($('#clList').innerHTML = colorChips(S.form)); }
     if (a === 'save') return saveItem();
     if (a === 'rvAdmEdit') return editRvModal(b);
@@ -459,10 +519,11 @@
   });
   document.addEventListener('input', e => {
     const t = e.target; if (!t.dataset || !t.dataset.f || !S.form) return;
-    let v = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.f === 'price' || t.dataset.f === 'oldPrice') { v = v.replace(/\D/g, ''); t.value = v; }
+    let v = t.type === 'checkbox' ? t.checked : t.value; if (t.dataset.f === 'price' || t.dataset.f === 'oldPrice') { v = v.replace(/\D/g, '').slice(0, 10); t.value = spaced(v); }
     S.form[t.dataset.f] = v;
-    if (t.dataset.f === 'price' || t.dataset.f === 'oldPrice') { const h = $('#shDiscHint'); if (h) h.textContent = discHint(S.form); }
+    if (t.dataset.f === 'price' || t.dataset.f === 'oldPrice') { const h = $('#shDiscHint'); if (h) h.textContent = discHint(S.form); const ph = $('#shPriceHint'); if (ph) ph.innerHTML = priceHint(S.form); }
   });
+  document.addEventListener('input', e => { if (e.target.id === 'clName') { const h = nameHex(e.target.value), p = $('#clHex'); if (h && p) p.value = h; } });
   document.addEventListener('change', e => {
     if (e.target.id === 'shFile' && e.target.files && e.target.files.length) uploadFiles(e.target.files);
     else if (e.target.dataset && e.target.dataset.f === 'cat' && S.form) S.form.cat = e.target.value;
