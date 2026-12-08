@@ -474,7 +474,7 @@
   const ab = $('#admShop'); if (ab) ab.onclick = () => shopOpen('admin');
   try {                                   // ?tab=shop&pid=... (guruh posti, bildirishnoma) → do'kon/kiyim ochiladi
     const q = new URLSearchParams(location.search);
-    if (q.get('tab') === 'shop') { let n = 0; const iv = setInterval(() => { if ($('#screen-home.active') || ++n > 40) { clearInterval(iv); if (n <= 40) shopOpen('', q.get('pid') || ''); } }, 400); }
+    if (q.get('tab') === 'shop') { window.__deepShop = true; let n = 0; const iv = setInterval(() => { if ($('#screen-home.active') || ++n > 40) { clearInterval(iv); if (n <= 40) shopOpen('', q.get('pid') || ''); } }, 400); }
   } catch (e) {}
   window.shopOpen = shopOpen;
 })();

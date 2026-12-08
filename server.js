@@ -45,13 +45,25 @@ const openBtn = (text, query) => Markup.inlineKeyboard([Markup.button.webApp(tex
 
 /* ---------- BOT ---------- */
 let groupApi = null;   // group-server.js o'rnatadi
+const BANNER_URL = (process.env.BANNER_URL || '').trim();       // banner rasm havolasi (https://...)
+const CHANNEL_URL = (process.env.CHANNEL_URL || '').trim();     // rasmiy kanal havolasi (https://t.me/kanal_nomi)
+const BTN_RANK = '🏆 Reyting va Baraka';
+const SHARE_MSG = "🎄 Qalb Archasi — sirli maktublar, kunlik yulduzli sovg'alar va chegirmali Modalar Do'koni! Kiring 👇";
+const MAIN_CAPTION =
+  "🎄 <b>Qalb Archasi</b>\n\n" +
+  "💌 <b>Qalb Archasi</b> — sirli maktublar: do'stlaringiz sizni qanchalik taniydi?\n" +
+  "🎁 <b>Kunlik Baraka Qutisi</b> — har kuni Oltin Yulduzlar yutib oling ⭐\n" +
+  "👗 <b>Modalar Do'koni</b> — ayollar kiyimlari, yulduzlar evaziga chegirmalar ✨\n\n" +
+  "Boshlash uchun pastdagi tugmani bosing 👇";
+
 bot.start(async ctx => {
   const pl = ctx.startPayload || '';
-  let q = '';
-  let text = "🏰 <b>Qalb Qal'asi</b>ga xush kelibsiz!\n\nO'z qal'angizni quring, do'stlaringiz sizni qanchalik taniydi — bilib oling. Har bir do'st o'z ballariga qarab qal'aning 4 qavatidan biriga joylashadi ✨";
+  let q = '', text = '', mainBtn = '🎄 Archamni Ochish';
+  const friend = () => { mainBtn = '🎄 Do‘stimning Archasiga Kirish'; };
+  // --- eski mantiq o'zgarmagan: har bir payload o'z query'sini (?ref=, ?match= ...) beradi ---
   if (pl.startsWith('ref_')) {
-    q = '?ref=' + pl.slice(4);
-    text = "💫 Do'stingiz sizni o'z qal'asiga taklif qildi!\n\nQal'aga kirib, uni qanchalik taniysiz — sinab ko'ring 👇";
+    q = '?ref=' + pl.slice(4); friend();
+    text = "💫 <b>Do'stingiz sizni o'z Archasiga taklif qildi!</b>\n\nArchasiga kirib, uni qanchalik taniysiz — sinab ko'ring 👇";
   } else if (pl.startsWith('match_')) {
     q = '?match=' + pl.slice(6).replace(/[^A-Za-z0-9]/g, '');
     text = "💞 Juftingiz sizni <b>moslik testiga</b> taklif qildi! Ochib, javob bering 👇";
@@ -71,10 +83,36 @@ bot.start(async ctx => {
   } else if (pl.startsWith('u_')) {
     const rest = pl.slice(2), cut = rest.indexOf('_');
     const owner = rest.slice(0, cut), letter = rest.slice(cut + 1);
-    q = `?ref=${owner}&unlock=${letter}`;
-    text = "💌 Do'stingiz sizni qal'asiga taklif qildi. Kirib ko'ring 👇";
+    q = `?ref=${owner}&unlock=${letter}`; friend();
+    text = "💌 <b>Do'stingiz sizni Archasiga taklif qildi.</b> Kirib ko'ring 👇";
   }
-  await ctx.reply(text, { parse_mode: 'HTML', ...openBtn("🏰 Qal'amga kirish", q) });
+  const caption = text || MAIN_CAPTION;
+  const withTab = t => APP_URL + (q ? q + '&tab=' + t : '?tab=' + t);       // referalni yo'qotmaydi
+  const shareLink = BOT_USER ? `https://t.me/${BOT_USER}?start=ref_${ctx.from.id}` : '';
+  const kb = Markup.inlineKeyboard([
+    [Markup.button.webApp(mainBtn, APP_URL + q)],
+    [Markup.button.webApp('👗 Modalar Do‘koni', withTab('shop')), Markup.button.webApp(BTN_RANK, withTab('rating'))],
+    [
+      shareLink && Markup.button.url('📤 Do‘stlarga ulashish', 'https://t.me/share/url?url=' + encodeURIComponent(shareLink) + '&text=' + encodeURIComponent(SHARE_MSG)),
+      Markup.button.url('📢 Rasmiy Kanal', CHANNEL_URL || (BOT_USER ? 'https://t.me/' + BOT_USER : 'https://t.me'))
+    ].filter(Boolean)
+  ]);
+  const extra = { parse_mode: 'HTML', ...kb };
+  if (BANNER_URL) {
+    try { return await ctx.replyWithPhoto(BANNER_URL, { caption, ...extra }); }
+    catch (e) { console.error('banner yuborilmadi:', e.message); }               // rasm xato bo'lsa — matnli xabar
+  }
+  await ctx.reply(caption, extra);
+});
+
+// /shop — to'g'ridan-to'g'ri Modalar Do'koni
+bot.command('shop', async ctx => {
+  const txt = "👗 <b>Modalar Do'koni</b>\n\nZamonaviy ayollar kiyimlari: yangi kolleksiya, chegirmalar va ⭐ yulduzlar evaziga promokodlar. Ochish uchun tugmani bosing 👇";
+  const priv = ctx.chat.type === 'private';                                       // guruhda Web App tugmasi ishlamaydi → havola
+  const kb = Markup.inlineKeyboard([[priv
+    ? Markup.button.webApp('🛍 Do‘konni ochish', APP_URL + '?tab=shop')
+    : Markup.button.url('🛍 Do‘konni ochish', `https://t.me/${BOT_USER}?start=grp_shop`)]]);
+  await ctx.reply(txt, { parse_mode: 'HTML', ...kb });
 });
 
 bot.help(ctx => ctx.reply("🏰 Qalb Qal'asi\n\n/start — ilovani ochish\n/qala — guruhda viktorina\n/archa — guruhda Archa viktorinasi"));

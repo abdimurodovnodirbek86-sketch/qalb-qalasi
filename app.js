@@ -2459,3 +2459,15 @@ bindSocial();
 bindV3();
 setTheme(getTheme());
 init().then(afterInit).then(nextgenInit).then(viralInit).then(retentionInit).then(socialInit).then(v3Init);
+
+(function () {
+  const tab = params.get('tab');                     // params — app.js boshida allaqachon bor (new URLSearchParams(location.search))
+  if (tab !== 'rating' && tab !== 'shop') return;
+  let n = 0;
+  const iv = setInterval(() => {                     // ilova to'liq yuklanguncha kutadi (ko'pi bilan ~16 soniya)
+    if ($('#screen-home.active') || ++n > 40) {
+      clearInterval(iv);
+      if (n <= 40) tab === 'rating' ? rankView() : (window.shopOpen && !window.__deepShop && window.shopOpen());
+    }
+  }, 400);
+})();
