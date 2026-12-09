@@ -2,10 +2,17 @@
    Ishlatadi: tg, me, meData, cur, apiX, toast, esc, haptic, setStarsUI, openBaraka, $, $$, show, window.__admin */
 (function () {
   'use strict';
+  /* ====== SOZLAMALAR ======
+     CUSTOM_PET_PNG_URL — shaffof 3D Qorbola PNG ning TO'G'RIDAN-TO'G'RI havolasi (https://i.ibb.co/.../qorbola.png).
+     Diqqat: "https://ibb.co" — bu sayt bosh sahifasi, rasm emas. ImgBB'da rasm sahifasini oching → "Direct link" ni nusxalang.
+     Havola bo'sh yoki xato bo'lsa — SVG qahramonlar ishlaydi. Admin paneldagi «🐾 Qahramon PNG rasmi» tugmasi ham shuni o'rnatadi (u ustun turadi).
+     PNG_FIT — kiydirilgan aksessuarlarni rasmingizga moslash: dx/dy (surish, 120x150 birlikda), s (kattalik). */
+  const CUSTOM_PET_PNG_URL = '';
+  const PNG_FIT = { crown: { dx: 0, dy: 0, s: 1 }, scarf: { dx: 0, dy: 0, s: 1 }, glasses: { dx: 0, dy: 0, s: 1 } };
   const TYPES = { snowman: ['⛄', 'Quvnoq Qorbola'], deer: ['🦌', "Sehrli Bug‘ucha"], cat: ['🐱', 'Oq Mushukcha'], fairy: ['🧚‍♀️', 'Qalb Farishtasi'], custom: ['⭐', 'Maxsus qahramon'] };
   const ACCS = [['crown', '👑', 'Oltin Toj'], ['scarf', '🧣', 'Qizil Sharf'], ['glasses', '🕶️', "Quyosh Ko'zoynagi"]];
   const POKE = ['Qitiqlama! 😄', 'Xi-xi-xi, yana! 😆', "Seni yaxshi ko'raman! 💖", "Qani, o'ynaymizmi? 🎉", 'Voy, qitiqlading! 🤭', 'Ha-ha, mazza! ✨'];
-  const P = { d: null, png: '', stars: 0, foods: {}, rewardLeft: 0, e: 70, eAt: Date.now(), x: 35, busy: false, lastTouch: Date.now(), lastNudge: 0, mode: null, friend: null, mounted: false, modal: null, walkT: null, hideT: null };
+  const P = { d: null, png: '', pngOk: false, bag: [], lastPhrase: '', lastSay: 0,  stars: 0, foods: {}, rewardLeft: 0, e: 70, eAt: Date.now(), x: 35, busy: false, lastTouch: Date.now(), lastNudge: 0, mode: null, friend: null, mounted: false, modal: null, walkT: null, hideT: null };
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const delay = ms => new Promise(r => setTimeout(r, ms));
@@ -37,8 +44,14 @@
     play(name) {
       if (!this.on) return;                                   // ovoz o'chirilgan bo'lsa — jim
       if (!this.ensure()) return;
-      if (this.ctx.state !== 'running') { this.pending = name; this.pendingAt = Date.now(); return; }   // brauzer birinchi bosishgacha kutadi
-      try { this[name](); } catch (e) {}
+      if (this.ctx.state === 'running') { try { this[name](); } catch (e) {} return; }
+      this.pending = name; this.pendingAt = Date.now();       // brauzer birinchi bosishgacha kutadi
+    },
+    unlock() {                                                // birinchi barmoq tekkanda: AudioContext uyg'onadi va kutilgan ovoz chalinadi
+      if (!this.on || !this.ensure()) return;
+      const go = () => { const n = this.pending; this.pending = null; if (n && Date.now() - this.pendingAt < 20000) { try { this[n](); } catch (e) {} } };
+      if (this.ctx.state === 'running') return go();
+      this.ctx.resume().then(go).catch(() => {});
     },
     hello() {                                                 // quvnoq "Salom!" jiringlashi
       const t = this.ctx.currentTime;
@@ -46,10 +59,15 @@
       this.tone(330, t + .46, .14, 'sawtooth', .07, 520); this.tone(440, t + .6, .22, 'sawtooth', .07, 700);
       [1568, 2093].forEach((f, i) => this.tone(f, t + .5 + i * .12, .4, 'sine', .08));
     },
-    giggle() {                                                // "Xi-xi" kulgi + sehrli yulduzcha
+    giggle() {                                                // "Xi-xi-xa-xa" kulgi + sehrli yulduzcha
       const t = this.ctx.currentTime;
-      [760, 930, 780, 960, 840].forEach((f, i) => this.tone(f, t + i * .075, .07, 'square', .06, f * 1.25));
-      [1568, 2093, 2637].forEach((f, i) => this.tone(f, t + .2 + i * .07, .5, 'sine', .1));
+      [880, 1040, 900, 1060].forEach((f, i) => this.tone(f, t + i * .085, .08, 'square', .05, f * 1.2));          // xi-xi
+      [420, 360, 420, 340].forEach((f, i) => this.tone(f, t + .38 + i * .1, .1, 'triangle', .13, f * .82));       // xa-xa
+      [1568, 2093, 2637, 3136].forEach((f, i) => this.tone(f, t + .55 + i * .07, .55, 'sine', .09));                // yulduzcha
+    },
+    talk() {                                                  // gapirganda: melodik "til-til" / "salom"
+      const t = this.ctx.currentTime, k = pick([[784, 988, 1175, 988], [880, 1047, 1319, 1047], [698, 880, 1047, 1319]]);
+      k.forEach((f, i) => { this.tone(f, t + i * .09, .13, 'triangle', .13, f * 1.06); this.tone(f * 2, t + i * .09, .08, 'sine', .035); });
     },
     chew() {                                                  // "Nyam-nyam"
       const t = this.ctx.currentTime;
@@ -62,11 +80,8 @@
       [2093, 2637, 3136].forEach((f, i) => this.tone(f, t + .45 + i * .08, .5, 'sine', .09));
     }
   };
-  document.addEventListener('pointerdown', () => {            // Telegram/brauzer ovozni faqat birinchi bosishdan keyin ochadi
-    if (!SFX.on) return;
-    SFX.ensure();
-    if (SFX.pending && Date.now() - SFX.pendingAt < 20000 && SFX.ctx && SFX.ctx.state === 'running') { const n = SFX.pending; SFX.pending = null; try { SFX[n](); } catch (e) {} }
-  }, { passive: true });
+  ['pointerdown', 'touchstart', 'click'].forEach(ev => document.addEventListener(ev, () => SFX.unlock(), { passive: true }));   // Telegram WebView: ekranga birinchi tegishda audioCtx.resume()
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && SFX.ctx && SFX.on) SFX.ctx.resume().catch(() => {}); });
 
   /* ===================== 🎨 4 TA TIRIK QAHRAMON (SVG) + maxsus PNG ===================== */
   const face = (o) => {
@@ -105,18 +120,26 @@
       <g class="arm-r" style="transform-origin:80px 92px"><path d="M80 92 L100 77" stroke="#ffdcc0" stroke-width="6" stroke-linecap="round"/><path d="M100 77 L108 63" stroke="#8a5a2b" stroke-width="2.6" stroke-linecap="round"/><path d="M108 55 l2.4 5 5.4.6-4 3.8 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.8 5.4-.6z" fill="#ffe27a"/></g>`
   };
   const CROWN_DY = { snowman: -2, deer: 3, cat: -2, fairy: 1 };
-  function accs(type, o) {
+  const FT = (fit, k, cx, cy) => { const f = fit && fit[k]; return f ? `translate(${f.dx} ${f.dy}) translate(${cx} ${cy}) scale(${f.s}) translate(${-cx} ${-cy})` : ''; };
+  function accs(type, o, fit) {
     let s = '';
-    if (o && o.scarf) s += '<g class="acc"><path d="M37 80 Q60 96 83 80 L84 90 Q60 106 36 90 Z" fill="#e5383b"/><path d="M40 84 Q60 98 80 84" stroke="#fff" stroke-width="2" fill="none" opacity=".5"/><path d="M70 94 L80 118 L66 115 Z" fill="#c9262a"/></g>';
-    if (o && o.glasses) s += '<g class="acc"><rect x="38" y="45.5" width="20" height="13" rx="5.5" fill="#15162c"/><rect x="62" y="45.5" width="20" height="13" rx="5.5" fill="#15162c"/><path d="M58 50 H62" stroke="#15162c" stroke-width="2.6"/><path d="M42 48 l6 0 M66 48 l6 0" stroke="#7fd4ff" stroke-width="2" stroke-linecap="round" opacity=".8"/></g>';
-    if (o && o.crown) s += `<g class="acc" transform="translate(0 ${CROWN_DY[type] || 0})"><path d="M40 37 L43 19 L52 29 L60 14 L68 29 L77 19 L80 37 Z" fill="#ffd23f" stroke="#c9961a" stroke-width="1.6" stroke-linejoin="round"/><rect x="40" y="33" width="40" height="6" rx="2" fill="#ffc21a" stroke="#c9961a" stroke-width="1.2"/><circle cx="60" cy="25" r="2.3" fill="#e5383b"/><circle cx="50" cy="35.5" r="1.6" fill="#5ac8fa"/><circle cx="70" cy="35.5" r="1.6" fill="#5ac8fa"/></g>`;
+    if (o && o.scarf) s += `<g class="acc" transform="${FT(fit, 'scarf', 60, 88)}"><path d="M37 80 Q60 96 83 80 L84 90 Q60 106 36 90 Z" fill="#e5383b"/><path d="M40 84 Q60 98 80 84" stroke="#fff" stroke-width="2" fill="none" opacity=".5"/><path d="M70 94 L80 118 L66 115 Z" fill="#c9262a"/></g>`;
+    if (o && o.glasses) s += `<g class="acc" transform="${FT(fit, 'glasses', 60, 52)}"><rect x="38" y="45.5" width="20" height="13" rx="5.5" fill="#15162c"/><rect x="62" y="45.5" width="20" height="13" rx="5.5" fill="#15162c"/><path d="M58 50 H62" stroke="#15162c" stroke-width="2.6"/><path d="M42 48 l6 0 M66 48 l6 0" stroke="#7fd4ff" stroke-width="2" stroke-linecap="round" opacity=".8"/></g>`;
+    if (o && o.crown) s += `<g class="acc" transform="translate(0 ${CROWN_DY[type] || 0}) ${FT(fit, 'crown', 60, 28)}"><path d="M40 37 L43 19 L52 29 L60 14 L68 29 L77 19 L80 37 Z" fill="#ffd23f" stroke="#c9961a" stroke-width="1.6" stroke-linejoin="round"/><rect x="40" y="33" width="40" height="6" rx="2" fill="#ffc21a" stroke="#c9961a" stroke-width="1.2"/><circle cx="60" cy="25" r="2.3" fill="#e5383b"/><circle cx="50" cy="35.5" r="1.6" fill="#5ac8fa"/><circle cx="70" cy="35.5" r="1.6" fill="#5ac8fa"/></g>`;
     return s;
   }
   function renderPet(type, outfit) {
-    if (type === 'custom' && P.png) return `<img class="pet-img" src="${esc(P.png)}" alt="" draggable="false">`;
+    if (P.pngOk && P.png) {                                    // 3D shaffof PNG qahramon: aksessuarlar rasm ustida, u bilan birga harakatlanadi
+      return `<div class="pet-png"><img src="${esc(P.png)}" alt="" draggable="false"><svg class="pet-acc" viewBox="0 0 120 150" xmlns="http://www.w3.org/2000/svg">${accs('snowman', outfit, PNG_FIT)}</svg></div>`;
+    }
     const t = BODY[type] ? type : 'snowman';
     return `<svg class="pet-svg" viewBox="0 0 120 150" xmlns="http://www.w3.org/2000/svg"><ellipse cx="60" cy="145" rx="30" ry="5" fill="rgba(0,0,0,.25)"/><g class="pet-body">${BODY[t]()}${accs(t, outfit)}</g></svg>`;
   }
+  const checkImg = url => new Promise(res => {
+    if (!/^https:\/\/[^\s"'<>]+\.(png|webp)(\?[^\s"'<>]*)?$/i.test(url || '')) return res(false);
+    const im = new Image(); const t = setTimeout(() => res(false), 7000);
+    im.onload = () => { clearTimeout(t); res(true); }; im.onerror = () => { clearTimeout(t); res(false); }; im.src = url;
+  });
 
   /* ===================== 🧩 DOM ===================== */
   const layer = () => $('#petLayer');
@@ -136,18 +159,21 @@
     const from = parseFloat(el.style.left) || 0; if (Math.abs(from - pct) < 1) return cb && cb();
     face_(el, pct >= from ? 1 : -1);
     el.classList.add('walking'); setX(el, pct, ms);
-    clearTimeout(el._wt); el._wt = setTimeout(() => { el.classList.remove('walking'); face_(el, 1); cb && cb(); }, ms + 60);
+    clearTimeout(el._wt); el._wt = setTimeout(() => { el.classList.remove('walking'); cb && cb(); }, ms + 60);   // burilgan yuzi saqlanadi
   }
-  function say(el, text, ms, tap) {
+  function say(el, text, ms, tap, silent) {
     const b = el.querySelector('.pet-bubble'); if (!b) return;
     b.textContent = text; b.classList.toggle('tap', !!tap); b._tap = !!tap;
     const stage = layer().getBoundingClientRect(), r = el.getBoundingClientRect(), half = 100;
     const cx = r.left + r.width / 2; let bx = 0;
     if (cx - half < stage.left + 8) bx = stage.left + 8 - (cx - half); else if (cx + half > stage.right - 8) bx = stage.right - 8 - (cx + half);
-    b.style.setProperty('--bx', bx + 'px'); b.classList.add('show');
+    b.style.setProperty('--bx', bx + 'px'); b.classList.add('show'); P.lastSay = Date.now();
+    if (el.id === 'petMe' && !silent) SFX.play('talk');
     clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('show'), ms || 4000);
   }
-  function anim(el, cls, ms) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); }
+  const ANTICS = { 'pet-jump': 800, 'pet-wiggle': 1300, 'pet-spin': 900, 'pet-dance': 1900 };
+  function anim(el, cls, ms) { const t = el.querySelector('.pet-inner'); if (!t) return; Object.keys(ANTICS).forEach(c => t.classList.remove(c)); void t.offsetWidth; t.classList.add(cls); clearTimeout(t._at); t._at = setTimeout(() => t.classList.remove(cls), ms || ANTICS[cls] || 900); }
+  const antic = el => { const c = pick(Object.keys(ANTICS)); anim(el, c, ANTICS[c]); };
   function hearts(el, n) {
     const L = layer(), r = el.getBoundingClientRect(), s = L.getBoundingClientRect(), cx = r.left - s.left + r.width / 2, bt = s.bottom - r.bottom + r.height * .65;
     for (let i = 0; i < (n || 9); i++) {
@@ -180,7 +206,7 @@
     if (own) {
       c.innerHTML = `<div class="pt-row"><div class="pt-name"><span id="ptEmoji">⛄</span> Mening qahramonim<small id="ptMood"></small></div><button class="pt-snd" id="ptSnd" aria-label="Ovoz">🔊</button></div>
         <div class="pt-bar"><div class="pt-fill" id="ptFill"></div><span id="ptPct"></span></div>
-        <div class="pt-btns"><button class="pt-b" data-p="feed">🍪 Shirinlik berish</button><button class="pt-b" data-p="dress">👑 Kiyintirish</button><button class="pt-b" data-p="pick">🐾 Qahramon</button></div>`;
+        <div class="pt-btns${P.pngOk ? ' two' : ''}"><button class="pt-b" data-p="feed">🍪 Shirinlik berish</button><button class="pt-b" data-p="dress">👑 Kiyintirish</button>${P.pngOk ? '' : '<button class="pt-b" data-p="pick">🐾 Qahramon</button>'}</div>`;
     } else {
       const nm = (cur && cur.ow && cur.ow.name) || "do'stingiz";
       c.innerHTML = `<div class="pt-row"><div class="pt-name"><span id="ptEmoji">${(TYPES[(P.d || {}).type] || TYPES.snowman)[0]}</span> Qahramoningiz mehmonda<small>${esc(nm)}ning archasida</small></div><button class="pt-snd" id="ptSnd" aria-label="Ovoz">🔊</button></div>
@@ -198,17 +224,55 @@
       if (el && canAct()) {
         const lo = P.mode === 'visit' ? 8 : 18, hi = P.mode === 'visit' ? 40 : 66;
         let x = rnd(lo, hi), g = 0; while (Math.abs(x - P.x) < 12 && g++ < 6) x = rnd(lo, hi);
-        P.x = x; walkTo(el, x, 3000);
+        P.x = x; walkTo(el, x, 3000, () => { if (canAct()) antic(el); });
       }
       roam();
     }, rnd(4000, 6000));
   }
-  setInterval(() => {                                                  // 15 soniya tegilmasa — diqqatni tortadi
-    const el = myEl(); if (!el || !canAct() || P.mode !== 'own') return;
-    const now = Date.now(); if (now - P.lastTouch > 15000 && now - P.lastNudge > 30000) {
-      P.lastNudge = now; say(el, 'Hey, shu yerdamisan? Baraka Qutisini ochamizmi? 🎁', 6500, true); hearts(el, 3);
-    }
-  }, 1000);
+  /* ---------- 💬 20 xil gap: takrorlanmaydi (aralashtirilgan "xalta"), har 9 soniyada va har bosilganda ---------- */
+  const outfitOf = () => (P.d && P.d.outfit) || {};
+  const PHRASES = [
+    { id: 'rank1', t: () => `👑 Sen hozir reytingda 1-o'rindasan! Uni saqlab qolamizmi?`, ok: () => cur && cur.rank === 1, act: 'rank' },
+    { id: 'rank', t: () => `🏆 Hozir reytingda ${cur.rank}-o'rindasan. Do'stlaringni taklif qilsak, yuqoriga chiqamiz!`, ok: () => cur && cur.rank > 1, act: 'share' },
+    { id: 'letters', t: () => `💌 Archangda ${cur.lt.length} ta maktub bor! Ochib ko'ramizmi?`, ok: () => cur && cur.lt && cur.lt.length > 0 },
+    { id: 'wrote', t: () => `💌 Do'stlaring archasiga maktub qoldirib ko'r — ular juda quvonadi!`, act: 'rank' },
+    { id: 'hungry', t: () => `🥺 Qornim biroz ochdi... Menga muzqaymoq olib bersang, senga darrov +20 reyting bali yig'ib beraman!`, ok: () => energyNow() < 60 && P.rewardLeft > 0, act: 'feed' },
+    { id: 'hungry2', t: () => `🥺 Qornim ochdi... Bitta shirinlik berasanmi?`, ok: () => energyNow() < 60 && P.rewardLeft <= 0, act: 'feed' },
+    { id: 'treat', t: () => `🍦 Shirinlik yeyishni juda yaxshi ko'raman! Yana bittasi bo'lsa, quvonardim.`, ok: () => energyNow() >= 60, act: 'feed' },
+    { id: 'stars', t: () => `⭐ Yulduzlaring ko'paysa, menga shirinlik olib berasan-a?`, act: 'feed' },
+    { id: 'shop', t: () => `👗 Do'konda chiroyli liboslar bor! Yur, birga ko'rib kelamiz, senga juda yarashadi ✨`, act: 'shop' },
+    { id: 'scarf', t: () => `❄️ Brrr, biroz sovqotdim... Ustimga qizil sharf kiydirib qo'yasanmi?`, ok: () => !outfitOf().scarf, act: 'dress' },
+    { id: 'crown', t: () => `👑 Menga oltin toj yarashadimi? Kiydirib ko'rasanmi?`, ok: () => !outfitOf().crown, act: 'dress' },
+    { id: 'glasses', t: () => `😎 Quyosh ko'zoynagi bilan zo'r ko'rinaman-a? Kiydirib ko'r!`, ok: () => !outfitOf().glasses, act: 'dress' },
+    { id: 'visit', t: () => `🎁 Do'stingning archasiga mehmonga boramizmi? Men ham sen bilan borib salomlashib kelaman!`, act: 'rank' },
+    { id: 'baraka', t: () => `🎡 Bugungi Baraka Qutisini ochdingmi? Har kuni +100 reyting beradi!`, act: 'baraka' },
+    { id: 'tickle', t: () => `😄 Qitiqlama! Yana bir marta bossang, ba'zan senga yashirin yulduz topib beraman ⭐` },
+    { id: 'invite', t: () => `👀 Do'stlaringni taklif qil — birgalikda reytingda yuqoriga chiqamiz!`, act: 'share' },
+    { id: 'quests', t: () => `🎯 Kunlik vazifalarga bir qarab ko'rdingmi? Sovg'alar kutayotgan bo'lishi mumkin!`, act: 'quests' },
+    { id: 'dance', t: () => `🕺 Hozir raqsga tushsam-chi? Qara!`, dance: true },
+    { id: 'pretty', t: () => `✨ Archang juda chiroyli bo'libdi! Ko'rib quvonib ketdim.` },
+    { id: 'mood', t: () => `😊 Bugun kayfiyating qanday? Men sen bilan bo'lganimdan xursandman!` }
+  ];
+  function nextPhrase() {
+    const okAll = PHRASES.filter(p => { try { return !p.ok || p.ok(); } catch (e) { return false; } });
+    if (!P.bag.length) P.bag = okAll.map(p => p.id).sort(() => Math.random() - .5);          // hammasi aytilguncha qaytarilmaydi
+    let id; do { id = P.bag.pop(); } while (id && !okAll.find(p => p.id === id) && P.bag.length);
+    let p = okAll.find(x => x.id === id) || pick(okAll);
+    if (p.id === P.lastPhrase && okAll.length > 1) p = pick(okAll.filter(x => x.id !== P.lastPhrase));
+    P.lastPhrase = p.id; return p;
+  }
+  function speak() {
+    const el = myEl(), p = nextPhrase(); if (!el || !p) return;
+    say(el, p.t(), 5200, !!p.act); el.querySelector('.pet-bubble')._act = p.act || null;
+    if (p.dance) setTimeout(() => canAct() && anim(el, 'pet-dance', 1900), 600);
+  }
+  function doAct(a) {
+    try {
+      if (a === 'baraka') openBaraka(); else if (a === 'shop') window.shopOpen && window.shopOpen(); else if (a === 'feed') feedModal(); else if (a === 'dress') dressModal();
+      else if (a === 'share') { const b = $('#btnShareFriends'); b && b.click(); } else if (a === 'rank') rankView(); else if (a === 'quests') { const b = $('#btnQuests'); b && b.click(); }
+    } catch (e) {}
+  }
+  setInterval(() => { if (canAct() && P.mode === 'own' && Date.now() - P.lastSay > 8500) speak(); }, 9000);
   setInterval(refreshCard, 30000);
 
   /* ===================== 👆 BOSILGANDA REAKSIYA ===================== */
@@ -216,12 +280,12 @@
   async function onTap(el) {
     if (P.busy) return;
     P.lastTouch = Date.now(); haptic('medium');
-    anim(el, Math.random() < .5 ? 'jump' : 'spin', 850); hearts(el, 9); SFX.play('giggle');
-    if (el.id === 'petFriend') { say(el, pick(['Xush kelibsiz! 🎄', 'Salom! 👋', 'Qalaysiz? ✨']), 2600); return; }
-    say(el, pick(POKE), 2600);
+    anim(el, pick(['pet-jump', 'pet-spin', 'pet-wiggle', 'pet-dance'])); hearts(el, 9); SFX.play('giggle');
+    if (el.id === 'petFriend') { say(el, pick(['Xush kelibsiz! 🎄', 'Salom! 👋', 'Qalaysiz? ✨']), 2600, false, true); return; }
+    const p = nextPhrase(); say(el, p.t(), 4200, !!p.act, true); el.querySelector('.pet-bubble')._act = p.act || null;
     const now = Date.now(); if (now - lastPoke < 2600) return; lastPoke = now;
     const r = await api('/api/pet/poke', 'POST', {});
-    if (r && r.granted) { say(el, `Senga +${r.granted} Yulduz topib oldim! ⭐`, 3600); floatText(el, `+${r.granted} ⭐`); try { meData.stars = r.stars; setStarsUI(); } catch (e) {} }
+    if (r && r.granted) { say(el, `Senga +${r.granted} Yulduz topib oldim! ⭐`, 3600, false, true); floatText(el, `+${r.granted} ⭐`); try { meData.stars = r.stars; setStarsUI(); } catch (e) {} }
   }
 
   /* ===================== 🍪 OVQATLANTIRISH / 👑 KIYINTIRISH / 🐾 TANLASH ===================== */
@@ -277,7 +341,7 @@
       if (a !== 'type') return;
       const r = await api('/api/pet/set', 'POST', { type: b.dataset.k });
       if (!r.ok) { if (r.error) toast(r.error); return; }
-      P.d = { ...P.d, ...r.pet }; paint(myEl(), P.d.type, P.d.outfit); buildCard(); closeModal(); anim(myEl(), 'jump', 800); hearts(myEl(), 8); SFX.play('hello'); say(myEl(), `Salom! Men endi ${TYPES[P.d.type][1]}man! ✨`, 3200);
+      P.d = { ...P.d, ...r.pet }; paint(myEl(), P.d.type, P.d.outfit); buildCard(); closeModal(); anim(myEl(), 'pet-jump', 800); hearts(myEl(), 8); SFX.play('hello'); say(myEl(), `Salom! Men endi ${TYPES[P.d.type][1]}man! ✨`, 3200);
     });
   }
 
@@ -289,7 +353,7 @@
     let fe = frEl(); if (fe) fe.remove();
     fe = mkPet('petFriend', 'friend');
     const fp = (r && r.ok && r.pet) || { type: 'snowman', outfit: {} };
-    if (r && r.customPng && !P.png) P.png = r.customPng;
+    if (r && r.customPng && !P.png) { P.png = r.customPng; P.pngOk = await checkImg(P.png); }
     paint(fe, fp.type, fp.outfit); setX(fe, 68, 0); face_(fe, -1); fe.querySelector('.pet-flip').style.transform = 'scaleX(-1)';
     fe.querySelector('.pet-inner').addEventListener('click', () => onTap(fe));
     const me_ = myEl(); setX(me_, -22, 0); P.x = 30; face_(me_, 1); void me_.offsetWidth;
@@ -306,7 +370,7 @@
     if (!r.ok) { P.busy = false; if (r.error) toast(r.error); return; }
     const el = myEl(), fe = frEl(), nm = ((cur.ow && cur.ow.name) || "do'stingiz").split(' ')[0];
     walkTo(el, 46, 1500, () => {
-      SFX.play('tada'); haptic('medium'); el.classList.add('waving'); hearts(el, 12); if (fe) { anim(fe, 'jump', 800); hearts(fe, 8); }
+      SFX.play('tada'); haptic('medium'); el.classList.add('waving'); hearts(el, 12); if (fe) { anim(fe, 'pet-jump', 800); hearts(fe, 8); }
       let g = $('#ptGreet'); if (g) g.remove();
       g = document.createElement('div'); g.id = 'ptGreet'; g.className = 'pt-greet';
       g.innerHTML = `<div class="gift">🎁</div><b>Tabrik! ✨</b><span>${esc(myName().split(' ')[0])}ning qahramoni sizga sovg‘a va tabrik qoldirdi</span>`;
@@ -325,7 +389,7 @@
   }
   async function load() {
     const r = await api('/api/pet/me'); if (!r.ok || !r.pet) return false;
-    P.d = r.pet; P.png = r.customPng || ''; P.stars = r.stars || 0; P.foods = r.foods || {}; P.rewardLeft = r.rewardLeft || 0; P.e = r.pet.energy; P.eAt = Date.now();
+    P.d = r.pet; P.png = r.customPng || CUSTOM_PET_PNG_URL || ''; P.pngOk = await checkImg(P.png); P.stars = r.stars || 0; P.foods = r.foods || {}; P.rewardLeft = r.rewardLeft || 0; P.e = r.pet.energy; P.eAt = Date.now();
     return true;
   }
   async function mountOwn() {
@@ -334,7 +398,7 @@
     let el = myEl(); if (el) el.remove(); const f = frEl(); if (f) f.remove();
     el = mkPet('petMe'); paint(el, P.d.type, P.d.outfit);
     el.querySelector('.pet-inner').addEventListener('click', () => onTap(el));
-    el.querySelector('.pet-bubble').addEventListener('click', e => { if (e.currentTarget._tap) { e.stopPropagation(); el.querySelector('.pet-bubble').classList.remove('show'); try { openBaraka(); } catch (x) {} } });
+    el.querySelector('.pet-bubble').addEventListener('click', e => { const b = e.currentTarget; if (b._tap) { e.stopPropagation(); b.classList.remove('show'); doAct(b._act || 'baraka'); } });
     P.mounted = true; P.mode = 'own'; buildCard();
     setX(el, -24, 0); void el.offsetWidth; P.x = 36;
     SFX.play('hello');
@@ -383,13 +447,13 @@
         if (a !== 'save') return;
         const r = await api('/api/pet/admin/png', 'POST', { url: ($('#ptPngIn').value || '').trim() });
         if (!r.ok) return toast(r.error || 'Saqlanmadi');
-        P.png = r.url || ''; toast(r.url ? '✅ Maxsus qahramon rasmi saqlandi' : "🗑 Maxsus rasm o'chirildi"); closeModal();
+        P.png = r.url || CUSTOM_PET_PNG_URL || ''; P.pngOk = await checkImg(P.png); if (r.url && !P.pngOk) toast("Havola rasm emas yoki ochilmadi — SVG qahramon ishlatiladi", true); toast(r.url ? '✅ Maxsus qahramon rasmi saqlandi' : "🗑 Maxsus rasm o'chirildi"); closeModal();
         if (!P.png && P.d && P.d.type === 'custom') { await api('/api/pet/set', 'POST', { type: 'snowman' }); P.d.type = 'snowman'; }
-        if (myEl() && P.d) paint(myEl(), P.d.type, P.d.outfit);
+        if (myEl() && P.d) { paint(myEl(), P.d.type, P.d.outfit); buildCard(); }
       });
     };
     ref.parentNode.insertBefore(b, ref.nextSibling);
   }, 1000);
 
-  window.__pet = { P, SFX };
+  window.__pet = { P, SFX, speak, nextPhrase, PHRASES, antic };
 })();
