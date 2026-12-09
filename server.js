@@ -156,6 +156,8 @@ app.get('/staff.js', file('staff.js'));
 app.get('/staff.css', file('staff.css'));
 app.get('/market.js', file('market.js'));
 app.get('/market.css', file('market.css'));
+app.get('/pet.js', file('pet.js'));
+app.get('/pet.css', file('pet.css'));
 app.get('/config.json', (req, res) => res.json({ bot: BOT_USER, db: DB }));
 
 app.post('/api/notify', async (req, res) => {
@@ -1161,6 +1163,7 @@ staffGate = staffApi.gate;
 const shopHolder = {};
 const market = require('./server-market')({ app, express, db, dbq, needAuth, wrap, cleanId, cleanText, esc, bot, uidOf, openBtn, limited, staff: staffApi, holder: shopHolder, DB, AUTHQ2 });
 shopHolder.shop = require('./server-shop')({ app, express, db, needAuth, adminOnly, wrap, cleanId, cleanText, esc, bot, ADMIN_ID, limited, uidOf, market });
+require('./server-pet')({ app, db, needAuth, wrap, cleanId, esc, bot, openBtn, uidOf, limited, staff: staffApi });
 groupApi = require('./server-group')({ bot, db, esc, openBtn, Markup, getBotUser: () => BOT_USER, ADMIN_ID, market });
 
 app.get('/health', (req, res) => res.send('ok'));
