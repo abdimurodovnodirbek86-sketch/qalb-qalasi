@@ -7,7 +7,7 @@
      Diqqat: "https://ibb.co" — bu sayt bosh sahifasi, rasm emas. ImgBB'da rasm sahifasini oching → "Direct link" ni nusxalang.
      Havola bo'sh yoki xato bo'lsa — SVG qahramonlar ishlaydi. Admin paneldagi «🐾 Qahramon PNG rasmi» tugmasi ham shuni o'rnatadi (u ustun turadi).
      PNG_FIT — kiydirilgan aksessuarlarni rasmingizga moslash: dx/dy (surish, 120x150 birlikda), s (kattalik). */
-  const CUSTOM_PET_PNG_URL = '';
+  const CUSTOM_PET_PNG_URL = '';   // ← shu yerga to'g'ridan-to'g'ri PNG havolasini qo'ying (masalan 'https://i.ibb.co/xxxx/qorbola.png')
   const PNG_FIT = { crown: { dx: 0, dy: 0, s: 1 }, scarf: { dx: 0, dy: 0, s: 1 }, glasses: { dx: 0, dy: 0, s: 1 } };
   const TYPES = { snowman: ['⛄', 'Quvnoq Qorbola'], deer: ['🦌', "Sehrli Bug‘ucha"], cat: ['🐱', 'Oq Mushukcha'], fairy: ['🧚‍♀️', 'Qalb Farishtasi'], custom: ['⭐', 'Maxsus qahramon'] };
   const ACCS = [['crown', '👑', 'Oltin Toj'], ['scarf', '🧣', 'Qizil Sharf'], ['glasses', '🕶️', "Quyosh Ko'zoynagi"]];
@@ -206,7 +206,7 @@
     if (own) {
       c.innerHTML = `<div class="pt-row"><div class="pt-name"><span id="ptEmoji">⛄</span> Mening qahramonim<small id="ptMood"></small></div><button class="pt-snd" id="ptSnd" aria-label="Ovoz">🔊</button></div>
         <div class="pt-bar"><div class="pt-fill" id="ptFill"></div><span id="ptPct"></span></div>
-        <div class="pt-btns${P.pngOk ? ' two' : ''}"><button class="pt-b" data-p="feed">🍪 Shirinlik berish</button><button class="pt-b" data-p="dress">👑 Kiyintirish</button>${P.pngOk ? '' : '<button class="pt-b" data-p="pick">🐾 Qahramon</button>'}</div>`;
+        <div class="pt-btns${P.pngOk ? ' two' : ''}"><button class="pt-b" data-p="feed">🍪 Shirinlik</button><button class="pt-b" data-p="dress">👑 Kiyintirish</button>${P.pngOk ? '' : '<button class="pt-b" data-p="pick">🐾 Qahramon</button>'}</div>`;
     } else {
       const nm = (cur && cur.ow && cur.ow.name) || "do'stingiz";
       c.innerHTML = `<div class="pt-row"><div class="pt-name"><span id="ptEmoji">${(TYPES[(P.d || {}).type] || TYPES.snowman)[0]}</span> Qahramoningiz mehmonda<small>${esc(nm)}ning archasida</small></div><button class="pt-snd" id="ptSnd" aria-label="Ovoz">🔊</button></div>
@@ -455,5 +455,5 @@
     ref.parentNode.insertBefore(b, ref.nextSibling);
   }, 1000);
 
-  window.__pet = { P, SFX, speak, nextPhrase, PHRASES, antic };
+  window.__pet = { ver: '2.1-png', P, SFX, speak, nextPhrase, PHRASES, antic };
 })();

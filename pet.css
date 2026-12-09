@@ -62,7 +62,9 @@
 .pt-fill.low{background:linear-gradient(90deg,#ff4d5e,#ff8a5e)}
 .pt-bar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55)}
 .pt-btns{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.pt-btns .pt-b{white-space:nowrap;font-size:12.5px;padding:11px 4px;overflow:hidden;text-overflow:ellipsis}
 .pt-btns.one{grid-template-columns:1fr}
+.pt-btns.one .pt-b{white-space:normal}
 .pt-btns.two{grid-template-columns:1fr 1fr}
 .pt-b{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#fff;border-radius:13px;padding:10px 4px;font:inherit;font-size:12.5px;font-weight:800;line-height:1.2}
 .pt-b.main{background:linear-gradient(135deg,#ff8fb1,#ffb86b);color:#3a1c00;border-color:transparent;padding:13px}
