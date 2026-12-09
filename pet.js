@@ -7,8 +7,9 @@
      Diqqat: "https://ibb.co" — bu sayt bosh sahifasi, rasm emas. ImgBB'da rasm sahifasini oching → "Direct link" ni nusxalang.
      Havola bo'sh yoki xato bo'lsa — SVG qahramonlar ishlaydi. Admin paneldagi «🐾 Qahramon PNG rasmi» tugmasi ham shuni o'rnatadi (u ustun turadi).
      PNG_FIT — kiydirilgan aksessuarlarni rasmingizga moslash: dx/dy (surish, 120x150 birlikda), s (kattalik). */
-  const CUSTOM_PET_PNG_URL = '';   // ← shu yerga to'g'ridan-to'g'ri PNG havolasini qo'ying (masalan 'https://i.ibb.co/xxxx/qorbola.png')
-  const PNG_FIT = { crown: { dx: 0, dy: 0, s: 1 }, scarf: { dx: 0, dy: 0, s: 1 }, glasses: { dx: 0, dy: 0, s: 1 } };
+  const CUSTOM_PET_PNG_URL = '/pet.png';   // ← shu yerga to'g'ridan-to'g'ri PNG havolasini qo'ying (masalan 'https://i.ibb.co/xxxx/qorbola.png')
+  // dx, dy — aksessuar markazining siljishi (120x150 birlikda), s — kattalik, r — burilish (daraja). Hozirgi qiymatlar /pet.png (Qorbola) uchun.
+  const PNG_FIT = { crown: { dx: -16, dy: -10, s: 0.7, r: -12 }, scarf: { dx: 5.7, dy: 0, s: 0.7, r: -6 }, glasses: { dx: -8.6, dy: -14.3, s: 0.5, r: -34 } };
   const TYPES = { snowman: ['⛄', 'Quvnoq Qorbola'], deer: ['🦌', "Sehrli Bug‘ucha"], cat: ['🐱', 'Oq Mushukcha'], fairy: ['🧚‍♀️', 'Qalb Farishtasi'], custom: ['⭐', 'Maxsus qahramon'] };
   const ACCS = [['crown', '👑', 'Oltin Toj'], ['scarf', '🧣', 'Qizil Sharf'], ['glasses', '🕶️', "Quyosh Ko'zoynagi"]];
   const POKE = ['Qitiqlama! 😄', 'Xi-xi-xi, yana! 😆', "Seni yaxshi ko'raman! 💖", "Qani, o'ynaymizmi? 🎉", 'Voy, qitiqlading! 🤭', 'Ha-ha, mazza! ✨'];
@@ -120,23 +121,23 @@
       <g class="arm-r" style="transform-origin:80px 92px"><path d="M80 92 L100 77" stroke="#ffdcc0" stroke-width="6" stroke-linecap="round"/><path d="M100 77 L108 63" stroke="#8a5a2b" stroke-width="2.6" stroke-linecap="round"/><path d="M108 55 l2.4 5 5.4.6-4 3.8 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.8 5.4-.6z" fill="#ffe27a"/></g>`
   };
   const CROWN_DY = { snowman: -2, deer: 3, cat: -2, fairy: 1 };
-  const FT = (fit, k, cx, cy) => { const f = fit && fit[k]; return f ? `translate(${f.dx} ${f.dy}) translate(${cx} ${cy}) scale(${f.s}) translate(${-cx} ${-cy})` : ''; };
+  const FT = (fit, k, cx, cy) => { const f = fit && fit[k]; return f ? `translate(${f.dx} ${f.dy}) translate(${cx} ${cy}) rotate(${f.r || 0}) scale(${f.s}) translate(${-cx} ${-cy})` : ''; };
   function accs(type, o, fit) {
     let s = '';
     if (o && o.scarf) s += `<g class="acc" transform="${FT(fit, 'scarf', 60, 88)}"><path d="M37 80 Q60 96 83 80 L84 90 Q60 106 36 90 Z" fill="#e5383b"/><path d="M40 84 Q60 98 80 84" stroke="#fff" stroke-width="2" fill="none" opacity=".5"/><path d="M70 94 L80 118 L66 115 Z" fill="#c9262a"/></g>`;
     if (o && o.glasses) s += `<g class="acc" transform="${FT(fit, 'glasses', 60, 52)}"><rect x="38" y="45.5" width="20" height="13" rx="5.5" fill="#15162c"/><rect x="62" y="45.5" width="20" height="13" rx="5.5" fill="#15162c"/><path d="M58 50 H62" stroke="#15162c" stroke-width="2.6"/><path d="M42 48 l6 0 M66 48 l6 0" stroke="#7fd4ff" stroke-width="2" stroke-linecap="round" opacity=".8"/></g>`;
-    if (o && o.crown) s += `<g class="acc" transform="translate(0 ${CROWN_DY[type] || 0}) ${FT(fit, 'crown', 60, 28)}"><path d="M40 37 L43 19 L52 29 L60 14 L68 29 L77 19 L80 37 Z" fill="#ffd23f" stroke="#c9961a" stroke-width="1.6" stroke-linejoin="round"/><rect x="40" y="33" width="40" height="6" rx="2" fill="#ffc21a" stroke="#c9961a" stroke-width="1.2"/><circle cx="60" cy="25" r="2.3" fill="#e5383b"/><circle cx="50" cy="35.5" r="1.6" fill="#5ac8fa"/><circle cx="70" cy="35.5" r="1.6" fill="#5ac8fa"/></g>`;
+    if (o && o.crown) s += `<g class="acc" transform="translate(0 ${CROWN_DY[type] || 0}) ${FT(fit, 'crown', 60, 37)}"><path d="M40 37 L43 19 L52 29 L60 14 L68 29 L77 19 L80 37 Z" fill="#ffd23f" stroke="#c9961a" stroke-width="1.6" stroke-linejoin="round"/><rect x="40" y="33" width="40" height="6" rx="2" fill="#ffc21a" stroke="#c9961a" stroke-width="1.2"/><circle cx="60" cy="25" r="2.3" fill="#e5383b"/><circle cx="50" cy="35.5" r="1.6" fill="#5ac8fa"/><circle cx="70" cy="35.5" r="1.6" fill="#5ac8fa"/></g>`;
     return s;
   }
   function renderPet(type, outfit) {
     if (P.pngOk && P.png) {                                    // 3D shaffof PNG qahramon: aksessuarlar rasm ustida, u bilan birga harakatlanadi
-      return `<div class="pet-png"><img src="${esc(P.png)}" alt="" draggable="false"><svg class="pet-acc" viewBox="0 0 120 150" xmlns="http://www.w3.org/2000/svg">${accs('snowman', outfit, PNG_FIT)}</svg></div>`;
+      return `<div class="pet-png"><img src="${esc(P.png)}" alt="" draggable="false"><svg class="pet-acc" viewBox="0 0 120 150" xmlns="http://www.w3.org/2000/svg">${accs('png', outfit, PNG_FIT)}</svg></div>`;
     }
     const t = BODY[type] ? type : 'snowman';
     return `<svg class="pet-svg" viewBox="0 0 120 150" xmlns="http://www.w3.org/2000/svg"><ellipse cx="60" cy="145" rx="30" ry="5" fill="rgba(0,0,0,.25)"/><g class="pet-body">${BODY[t]()}${accs(t, outfit)}</g></svg>`;
   }
   const checkImg = url => new Promise(res => {
-    if (!/^https:\/\/[^\s"'<>]+\.(png|webp)(\?[^\s"'<>]*)?$/i.test(url || '')) return res(false);
+    if (!/^(https:\/\/[^\s"'<>]+|\/[^\s"'<>\/][^\s"'<>]*)\.(png|webp)(\?[^\s"'<>]*)?$/i.test(url || '')) return res(false);   // https havola yoki ilovaning o'z fayli (/pet.png)
     const im = new Image(); const t = setTimeout(() => res(false), 7000);
     im.onload = () => { clearTimeout(t); res(true); }; im.onerror = () => { clearTimeout(t); res(false); }; im.src = url;
   });
@@ -333,7 +334,7 @@
     });
   }
   function pickModal() {
-    const list = ['snowman', 'deer', 'cat', 'fairy'].concat(P.png ? ['custom'] : []);
+    const list = ['snowman', 'deer', 'cat', 'fairy'].concat(P.pngOk ? ['custom'] : []);
     modal(`<h3>🐾 Qahramonni tanlang</h3><p>Sevimli qahramoningizni almashtiring.</p><div class="pt-grid">
       ${list.map(k => `<button class="pt-pick${P.d.type === k ? ' on' : ''}" data-m="type" data-k="${k}"><div class="pv">${renderPet(k, null)}</div><b>${TYPES[k][0]} ${esc(TYPES[k][1])}</b></button>`).join('')}</div>
       <button class="pt-b" data-m="close">Yopish</button>`, async (a, b) => {
@@ -353,7 +354,6 @@
     let fe = frEl(); if (fe) fe.remove();
     fe = mkPet('petFriend', 'friend');
     const fp = (r && r.ok && r.pet) || { type: 'snowman', outfit: {} };
-    if (r && r.customPng && !P.png) { P.png = r.customPng; P.pngOk = await checkImg(P.png); }
     paint(fe, fp.type, fp.outfit); setX(fe, 68, 0); face_(fe, -1); fe.querySelector('.pet-flip').style.transform = 'scaleX(-1)';
     fe.querySelector('.pet-inner').addEventListener('click', () => onTap(fe));
     const me_ = myEl(); setX(me_, -22, 0); P.x = 30; face_(me_, 1); void me_.offsetWidth;
@@ -389,7 +389,9 @@
   }
   async function load() {
     const r = await api('/api/pet/me'); if (!r.ok || !r.pet) return false;
-    P.d = r.pet; P.png = r.customPng || CUSTOM_PET_PNG_URL || ''; P.pngOk = await checkImg(P.png); P.stars = r.stars || 0; P.foods = r.foods || {}; P.rewardLeft = r.rewardLeft || 0; P.e = r.pet.energy; P.eAt = Date.now();
+    P.d = r.pet; P.png = ''; P.pngOk = false;
+    for (const u of [r.customPng, CUSTOM_PET_PNG_URL]) { if (u && await checkImg(u)) { P.png = u; P.pngOk = true; break; } }   // avval admin havolasi; u xato bo'lsa — pet.png; u ham bo'lmasa — SVG
+    if (!P.pngOk && CUSTOM_PET_PNG_URL && P.png !== CUSTOM_PET_PNG_URL) { P.png = CUSTOM_PET_PNG_URL; P.pngOk = await checkImg(P.png); }   // admin kiritgan havola xato bo'lsa — /pet.png P.stars = r.stars || 0; P.foods = r.foods || {}; P.rewardLeft = r.rewardLeft || 0; P.e = r.pet.energy; P.eAt = Date.now();
     return true;
   }
   async function mountOwn() {
@@ -447,7 +449,7 @@
         if (a !== 'save') return;
         const r = await api('/api/pet/admin/png', 'POST', { url: ($('#ptPngIn').value || '').trim() });
         if (!r.ok) return toast(r.error || 'Saqlanmadi');
-        P.png = r.url || CUSTOM_PET_PNG_URL || ''; P.pngOk = await checkImg(P.png); if (r.url && !P.pngOk) toast("Havola rasm emas yoki ochilmadi — SVG qahramon ishlatiladi", true); toast(r.url ? '✅ Maxsus qahramon rasmi saqlandi' : "🗑 Maxsus rasm o'chirildi"); closeModal();
+        P.png = ''; P.pngOk = false; for (const u of [r.url, CUSTOM_PET_PNG_URL]) { if (u && await checkImg(u)) { P.png = u; P.pngOk = true; break; } } if (r.url && !P.pngOk) toast("Havola rasm emas yoki ochilmadi — SVG qahramon ishlatiladi", true); toast(r.url ? '✅ Maxsus qahramon rasmi saqlandi' : "🗑 Maxsus rasm o'chirildi"); closeModal();
         if (!P.png && P.d && P.d.type === 'custom') { await api('/api/pet/set', 'POST', { type: 'snowman' }); P.d.type = 'snowman'; }
         if (myEl() && P.d) { paint(myEl(), P.d.type, P.d.outfit); buildCard(); }
       });

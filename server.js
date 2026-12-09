@@ -158,6 +158,7 @@ app.get('/market.js', file('market.js'));
 app.get('/market.css', file('market.css'));
 app.get('/pet.js', file('pet.js'));
 app.get('/pet.css', file('pet.css'));
+app.get('/pet.png', file('pet.png'));
 app.get('/config.json', (req, res) => res.json({ bot: BOT_USER, db: DB }));
 
 app.post('/api/notify', async (req, res) => {
