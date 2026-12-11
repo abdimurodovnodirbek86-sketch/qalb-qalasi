@@ -145,7 +145,7 @@ bot.command('qala', async ctx => {
 const app = express();
 app.use(express.json());
 /* ===== Aqlli arxiv: mavjud endpointlar javobidan keyin harakatlarni arxivga yozadi (ularni o'zgartirmaydi) ===== */
-const archive = require('./server-archive')({ app, db, bot, esc, getDB: () => DB, AUTHQ2, ADMIN_ID: process.env.ADMIN_ID });
+const archive = require('./server-archive')({ app, db, bot, esc, getDB: () => DB, AUTHQ2, ADMIN_ID: process.env.ADMIN_ID, token: TOKEN });
 app.use(archive.intercept);
 app.use(bot.webhookCallback('/tg'));
 

@@ -10,6 +10,7 @@
    Qator formati:  [SANA VAQT] | [KATEGORIYA] | [KIM BILAN] | [TAFSILOT]   (Toshkent vaqti, UTC+5) */
 module.exports = function mountArchive(ctx) {
   const { app, db, bot, esc, getDB, AUTHQ2 } = ctx;
+  const TOKEN = ctx.token || process.env.BOT_TOKEN || '';
   const OWNER = String(ctx.ADMIN_ID || process.env.ADMIN_ID || '8613725938');
   const CH = () => String(process.env.LOG_CHANNEL_ID || '').trim();
   const TZ = 5 * 3600e3, FLUSH_MS = 15000, MAX_PART = 1200000;
@@ -23,13 +24,29 @@ module.exports = function mountArchive(ctx) {
   const hits = new Map();
   const rate = (k, max, ms) => { const now = Date.now(), a = (hits.get(k) || []).filter(t => now - t < ms); if (a.length >= max) { hits.set(k, a); return true; } a.push(now); hits.set(k, a); return false; };
   const cleanId = v => String(v || '').replace(/[^\w-]/g, '').slice(0, 40);
-  const tgCall = async fn => {                                           // 429 (Too Many Requests) bo'lsa kutib, qayta uriniladi
-    try { return await fn(); } catch (e) {
-      const ra = e && e.response && e.response.parameters && e.response.parameters.retry_after;
-      if (ra && ra <= 30) { await sleep((ra + 1) * 1000); return await fn(); }
-      throw e;
+  /* Telegraf'ning fayl yuklashi ba'zi muhitlarda "socket hang up" beradi — shuning uchun fayllar Node'ning o'z fetch/FormData i bilan yuboriladi */
+  const tgCall = async fn => {                                           // 429 kutiladi; tarmoq uzilishi (socket hang up) 2 martagacha qayta uriniladi
+    for (let i = 0; ; i++) {
+      try { return await fn(); } catch (e) {
+        const ra = e && e.response && e.response.parameters && e.response.parameters.retry_after;
+        if (ra && ra <= 30 && i < 2) { await sleep((ra + 1) * 1000); continue; }
+        if (!(e && e.description) && i < 2) { await sleep(1500 * (i + 1)); continue; }
+        throw e;
+      }
     }
   };
+  async function tgApi(method, form) {
+    const r = await fetch(`https://api.telegram.org/bot${TOKEN}/${method}`, { method: 'POST', body: form });
+    let j; try { j = await r.json(); } catch (e) { throw new Error(`Telegram ${method}: HTTP ${r.status}`); }
+    if (!j.ok) { const e = new Error(j.description || 'Telegram xatosi'); e.description = j.description || 'xato'; e.response = { error_code: j.error_code, parameters: j.parameters || {} }; throw e; }
+    return j.result;
+  }
+  const mkForm = (fields, field, buf, filename) => {
+    const f = new FormData(); Object.entries(fields).forEach(([k, v]) => { if (v !== undefined && v !== null) f.append(k, String(v)); });
+    f.append(field, new Blob([buf], { type: 'application/octet-stream' }), filename); return f;
+  };
+  const sendDoc = (chatId, buf, filename, caption) => tgCall(() => tgApi('sendDocument', mkForm({ chat_id: chatId, caption }, 'document', buf, filename)));
+  const editDoc = (chatId, mid, buf, filename, caption) => tgCall(() => tgApi('editMessageMedia', mkForm({ chat_id: chatId, message_id: mid, media: JSON.stringify({ type: 'document', media: 'attach://file', caption }) }, 'file', buf, filename)));
   const names = new Map();
   async function who(id) {                                               // "Ism (ID)"
     id = String(id || ''); if (!id) return '—';
@@ -83,14 +100,14 @@ module.exports = function mountArchive(ctx) {
     const buf = buildFile(uid, A, text, part), fn = fileName(uid, part), cap = caption(uid, A, A.lines || 0);
     if (A.channelMessageId) {
       try {
-        await tgCall(() => bot.telegram.editMessageMedia(ch, Number(A.channelMessageId), undefined, { type: 'document', media: { source: buf, filename: fn }, caption: cap }));
+        await editDoc(ch, Number(A.channelMessageId), buf, fn, cap);
         return A.channelMessageId;
       } catch (e) {
         if (/message is not modified/i.test(e.description || e.message || '')) return A.channelMessageId;
         console.error('editMessageMedia xato → yangi fayl yuboriladi:', e.description || e.message);
       }
     }
-    const m = await tgCall(() => bot.telegram.sendDocument(ch, { source: buf, filename: fn }, { caption: cap }));
+    const m = await sendDoc(ch, buf, fn, cap);
     if (A.channelMessageId) bot.telegram.deleteMessage(ch, Number(A.channelMessageId)).catch(() => {});   // eskisini tozalash (iloji bo'lsa)
     return m.message_id;
   }
@@ -124,9 +141,9 @@ module.exports = function mountArchive(ctx) {
     const B = (await db('GET', 'archives/' + uid)) || A, part = B.part || 1;
     for (let n = 1; n < part; n++) {
       const t = await db('GET', `archives/${uid}/partLogs/${n}`);
-      if (typeof t === 'string') await tgCall(() => bot.telegram.sendDocument(chatId, { source: buildFile(uid, B, t, n), filename: fileName(uid, n) }, { caption: `📄 ${B.name || uid} · ${n}-qism` }));
+      if (typeof t === 'string') await sendDoc(chatId, buildFile(uid, B, t, n), fileName(uid, n), `📄 ${B.name || uid} · ${n}-qism`);
     }
-    await tgCall(() => bot.telegram.sendDocument(chatId, { source: buildFile(uid, B, B.fullLog, part), filename: fileName(uid, part) }, { caption: `📄 ${B.name || uid} · ${uid}${B.username ? ' · @' + B.username : ''}\n${B.lines || 0} qator · ${stamp()}` }));
+    await sendDoc(chatId, buildFile(uid, B, B.fullLog, part), fileName(uid, part), `📄 ${B.name || uid} · ${uid}${B.username ? ' · @' + B.username : ''}\n${B.lines || 0} qator · ${stamp()}`);
     return { ok: true, parts: part };
   }
 
@@ -172,7 +189,7 @@ module.exports = function mountArchive(ctx) {
   }
 
   /* ===================== 4. Har kecha 00:00 (Toshkent) da to'liq baza zaxirasi ===================== */
-  let backingUp = false, lastDay = null;
+  let backingUp = false, lastDay = null, nextTry = 0, failCount = 0, lastFailMsg = 0;
   async function runBackup(opts) {
     opts = opts || {}; if (backingUp) return { ok: false, error: 'Zaxira allaqachon olinmoqda' };
     backingUp = true;
@@ -184,16 +201,22 @@ module.exports = function mountArchive(ctx) {
       if (buf.length > 49 * 1048576) throw new Error('Zaxira juda katta: ' + fmtSize(buf.length));
       const to = opts.to || CH() || OWNER;
       const cap = `${opts.manual ? '#baza_backup_hozir' : '#kunlik_baza_backup'}\n📅 ${stamp()} (Toshkent)\n📦 ${fmtSize(buf.length)}`;
-      try { await tgCall(() => bot.telegram.sendDocument(to, { source: buf, filename: name }, { caption: cap })); }
-      catch (e) { if (String(to) === OWNER) throw e; await tgCall(() => bot.telegram.sendDocument(OWNER, { source: buf, filename: name }, { caption: cap + '\n⚠️ Kanalga yuborilmadi: ' + (e.description || e.message) })); }
+      try { await sendDoc(to, buf, name, cap); }
+      catch (e) { if (String(to) === OWNER) throw e; await sendDoc(OWNER, buf, name, cap + '\n⚠️ Kanalga yuborilmadi: ' + (e.description || e.message)); }
       return { ok: true, name, size: buf.length };
-    } catch (e) { console.error('backup', e.message); bot.telegram.sendMessage(OWNER, '⚠️ Baza zaxirasi olinmadi: ' + e.message).catch(() => {}); return { ok: false, error: e.message }; }
+    } catch (e) {
+      console.error('backup', e.message);
+      if (opts.manual || Date.now() - lastFailMsg > 3600e3) { lastFailMsg = Date.now(); bot.telegram.sendMessage(OWNER, '⚠️ Baza zaxirasi olinmadi: ' + (e.description || e.message)).catch(() => {}); }   // avtomatik xatolar soatiga 1 martadan ko'p yozilmaydi
+      return { ok: false, error: e.description || e.message };
+    }
     finally { backingUp = false; }
   }
   async function backupTick() {                                          // 30 soniyada bir tekshiradi: kun almashgan bo'lsa (00:00 dan keyin) — zaxira oladi
     if (lastDay === null) return;
-    const d = dayTk(); if (d === lastDay) return;
-    const r = await runBackup({}); if (r.ok) { lastDay = d; await db('PUT', 'meta/lastBackupDay', d).catch(() => {}); }
+    const d = dayTk(); if (d === lastDay || Date.now() < nextTry) return;
+    const r = await runBackup({});
+    if (r.ok) { lastDay = d; failCount = 0; await db('PUT', 'meta/lastBackupDay', d).catch(() => {}); }
+    else { failCount++; nextTry = Date.now() + Math.min(60, 5 * failCount) * 60e3; }          // xato bo'lsa 5, 10, 15… (ko'pi bilan 60) daqiqadan keyin qayta uriniladi — xabar yog'dirmaydi
   }
 
   /* ===================== Ilova harakatlarini qatorga aylantirish ===================== */
