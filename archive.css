@@ -1,0 +1,12 @@
+/* ===== 🗄 Arxiv / Kanal tekshiruvi oynasi ===== */
+.ar-modal{position:fixed;inset:0;z-index:80;background:rgba(5,8,30,.62);display:flex;align-items:flex-end;justify-content:center}
+.ar-sheet{width:100%;max-width:520px;max-height:88vh;overflow-y:auto;background:linear-gradient(180deg,#232a62,#171b44);color:#fff;border-radius:26px 26px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box;animation:arUp .25s ease}
+@keyframes arUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.ar-sheet h3{margin:2px 0 12px;font-size:19px;font-weight:800}
+.ar-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:11px 13px;margin-bottom:8px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);font-size:14px;line-height:1.5}
+.ar-row span{flex:none;color:#c4bfe6;font-weight:700}
+.ar-row b{text-align:right;min-width:0;overflow-wrap:anywhere}
+.ar-row small{display:block;font-weight:600;color:#c4bfe6;font-size:12px}
+.ar-warn{margin:10px 0;padding:11px 13px;border-radius:14px;background:rgba(255,160,60,.15);border:1px solid rgba(255,180,90,.5);color:#ffd9a8;font-size:13px;line-height:1.5}
+.ar-b{display:block;width:100%;margin-top:8px;padding:13px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#fff;font:inherit;font-weight:700;font-size:14px}
+.ar-btn{white-space:nowrap}

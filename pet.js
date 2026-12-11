@@ -150,17 +150,28 @@
     layer().appendChild(el); return el;
   };
   const myEl = () => $('#petMe'), frEl = () => $('#petFriend');
-  function paint(el, type, outfit) { el.querySelector('.pet-inner').innerHTML = renderPet(type, outfit); }
+  /* ---------- 🧊 3D rejim (Three.js): bor bo'lsa — haqiqiy 3D qorbola, bo'lmasa PNG/SVG ---------- */
+  const is3d = () => { if (P.mode3d === undefined) { try { P.mode3d = !!(window.Pet3D && Pet3D.ready()); } catch (e) { P.mode3d = false; } } return P.mode3d; };
+  function paint(el, type, outfit) {
+    const inner = el.querySelector('.pet-inner');
+    if (is3d()) {
+      if (!el._p3d) { try { inner.innerHTML = ''; el._p3d = Pet3D.create(inner, { outfit }); el.classList.add('is3d'); } catch (e) { console.error('3D yaratilmadi:', e); P.mode3d = false; el._p3d = null; } }
+      if (el._p3d) { el._p3d.setOutfit(outfit || {}); return; }
+    }
+    inner.innerHTML = renderPet(type, outfit);
+  }
+  function killPet(el) { if (!el) return; if (el._p3d) { try { el._p3d.dispose(); } catch (e) {} el._p3d = null; } el.remove(); }
+  const waveOn = el => { el.classList.add('waving'); el._p3d && el._p3d.play('wave', 2500); };
   function setX(el, pct, ms) {
     el.style.transition = ms ? `left ${ms}ms ease` : 'none';
     el.style.left = pct + '%';
   }
-  function face_(el, dir) { el.querySelector('.pet-flip').style.transform = `scaleX(${dir})`; }
+  function face_(el, dir) { if (el._p3d) return el._p3d.face(dir); el.querySelector('.pet-flip').style.transform = `scaleX(${dir})`; }
   function walkTo(el, pct, ms, cb) {
     const from = parseFloat(el.style.left) || 0; if (Math.abs(from - pct) < 1) return cb && cb();
     face_(el, pct >= from ? 1 : -1);
-    el.classList.add('walking'); setX(el, pct, ms);
-    clearTimeout(el._wt); el._wt = setTimeout(() => { el.classList.remove('walking'); cb && cb(); }, ms + 60);   // burilgan yuzi saqlanadi
+    el.classList.add('walking'); el._p3d && el._p3d.walk(true); setX(el, pct, ms);
+    clearTimeout(el._wt); el._wt = setTimeout(() => { el.classList.remove('walking'); if (el._p3d) { el._p3d.walk(false); el._p3d.face(0); } cb && cb(); }, ms + 60);   // burilgan yuzi saqlanadi
   }
   function say(el, text, ms, tap, silent) {
     const b = el.querySelector('.pet-bubble'); if (!b) return;
@@ -173,7 +184,7 @@
     clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('show'), ms || 4000);
   }
   const ANTICS = { 'pet-jump': 800, 'pet-wiggle': 1300, 'pet-spin': 900, 'pet-dance': 1900 };
-  function anim(el, cls, ms) { const t = el.querySelector('.pet-inner'); if (!t) return; Object.keys(ANTICS).forEach(c => t.classList.remove(c)); void t.offsetWidth; t.classList.add(cls); clearTimeout(t._at); t._at = setTimeout(() => t.classList.remove(cls), ms || ANTICS[cls] || 900); }
+  function anim(el, cls, ms) { if (el._p3d) { el._p3d.play({ 'pet-jump': 'jump', 'pet-spin': 'spin', 'pet-wiggle': 'laugh', 'pet-dance': 'dance' }[cls] || 'jump'); return; } const t = el.querySelector('.pet-inner'); if (!t) return; Object.keys(ANTICS).forEach(c => t.classList.remove(c)); void t.offsetWidth; t.classList.add(cls); clearTimeout(t._at); t._at = setTimeout(() => t.classList.remove(cls), ms || ANTICS[cls] || 900); }
   const antic = el => { const c = pick(Object.keys(ANTICS)); anim(el, c, ANTICS[c]); };
   function hearts(el, n) {
     const L = layer(), r = el.getBoundingClientRect(), s = L.getBoundingClientRect(), cx = r.left - s.left + r.width / 2, bt = s.bottom - r.bottom + r.height * .65;
@@ -199,6 +210,7 @@
     set('#ptEmoji', x => x.textContent = em); set('#ptMood', x => x.textContent = mood(e));
     set('#ptFill', x => { x.style.width = e + '%'; x.classList.toggle('low', e < 25); }); set('#ptPct', x => x.textContent = `❤️ Kayfiyat / Energiya ${e}%`);
     set('#ptSnd', x => x.textContent = SFX.on ? '🔊' : '🔇');
+    const me3 = myEl(); if (me3 && me3._p3d && P.mode === 'own') me3._p3d.cry(e < 30);       // energiya 30% dan tushsa — yig'laydi
   }
   function buildCard() {
     let c = $('#petCard'); const own = P.mode === 'own';
@@ -207,7 +219,7 @@
     if (own) {
       c.innerHTML = `<div class="pt-row"><div class="pt-name"><span id="ptEmoji">⛄</span> Mening qahramonim<small id="ptMood"></small></div><button class="pt-snd" id="ptSnd" aria-label="Ovoz">🔊</button></div>
         <div class="pt-bar"><div class="pt-fill" id="ptFill"></div><span id="ptPct"></span></div>
-        <div class="pt-btns${P.pngOk ? ' two' : ''}"><button class="pt-b" data-p="feed">🍪 Shirinlik</button><button class="pt-b" data-p="dress">👑 Kiyintirish</button>${P.pngOk ? '' : '<button class="pt-b" data-p="pick">🐾 Qahramon</button>'}</div>`;
+        <div class="pt-btns${is3d() ? ' four' : (P.pngOk ? ' two' : '')}"><button class="pt-b" data-p="feed">🍪 Shirinlik</button><button class="pt-b" data-p="dress">👑 Kiyintirish</button>${is3d() ? '<button class="pt-b" data-p="view3d">🔄 3D aylantirish</button><button class="pt-b" data-p="cry">😢 Yig\'latish</button>' : (P.pngOk ? '' : '<button class="pt-b" data-p="pick">🐾 Qahramon</button>')}</div>`;
     } else {
       const nm = (cur && cur.ow && cur.ow.name) || "do'stingiz";
       c.innerHTML = `<div class="pt-row"><div class="pt-name"><span id="ptEmoji">${(TYPES[(P.d || {}).type] || TYPES.snowman)[0]}</span> Qahramoningiz mehmonda<small>${esc(nm)}ning archasida</small></div><button class="pt-snd" id="ptSnd" aria-label="Ovoz">🔊</button></div>
@@ -246,7 +258,7 @@
     { id: 'crown', t: () => `👑 Menga oltin toj yarashadimi? Kiydirib ko'rasanmi?`, ok: () => !outfitOf().crown, act: 'dress' },
     { id: 'glasses', t: () => `😎 Quyosh ko'zoynagi bilan zo'r ko'rinaman-a? Kiydirib ko'r!`, ok: () => !outfitOf().glasses, act: 'dress' },
     { id: 'visit', t: () => `🎁 Do'stingning archasiga mehmonga boramizmi? Men ham sen bilan borib salomlashib kelaman!`, act: 'rank' },
-    { id: 'baraka', t: () => `🎡 Bugungi Baraka Qutisini ochdingmi? Har kuni +100 reyting beradi!`, act: 'baraka' },
+    { id: 'baraka', t: () => `🎡 Bugungi Baraka Qutisini ochdingmi? Ichidan ball, bezak yoki hikmat chiqishi mumkin!`, act: 'baraka' },
     { id: 'tickle', t: () => `😄 Qitiqlama! Yana bir marta bossang, ba'zan senga yashirin yulduz topib beraman ⭐` },
     { id: 'invite', t: () => `👀 Do'stlaringni taklif qil — birgalikda reytingda yuqoriga chiqamiz!`, act: 'share' },
     { id: 'quests', t: () => `🎯 Kunlik vazifalarga bir qarab ko'rdingmi? Sovg'alar kutayotgan bo'lishi mumkin!`, act: 'quests' },
@@ -281,7 +293,8 @@
   async function onTap(el) {
     if (P.busy) return;
     P.lastTouch = Date.now(); haptic('medium');
-    anim(el, pick(['pet-jump', 'pet-spin', 'pet-wiggle', 'pet-dance'])); hearts(el, 9); SFX.play('giggle');
+    if (el._p3d) { if (el._p3d.dragged()) return; el._p3d.play(el.id === 'petFriend' ? 'wave' : 'laugh'); } else anim(el, pick(['pet-jump', 'pet-spin', 'pet-wiggle', 'pet-dance']));
+    hearts(el, 9); SFX.play('giggle');
     if (el.id === 'petFriend') { say(el, pick(['Xush kelibsiz! 🎄', 'Salom! 👋', 'Qalaysiz? ✨']), 2600, false, true); return; }
     const p = nextPhrase(); say(el, p.t(), 4200, !!p.act, true); el.querySelector('.pet-bubble')._act = p.act || null;
     const now = Date.now(); if (now - lastPoke < 2600) return; lastPoke = now;
@@ -295,7 +308,7 @@
     m.addEventListener('click', e => { if (e.target === m) return closeModal(); const b = e.target.closest('[data-m]'); if (b && onClick) onClick(b.dataset.m, b, m); });
     document.body.appendChild(m); P.modal = m; return m;
   }
-  function closeModal() { if (P.modal) { P.modal.remove(); P.modal = null; } }
+  function closeModal() { if (P.v3) { try { P.v3.dispose(); } catch (e) {} P.v3 = null; } if (P.modal) { P.modal.remove(); P.modal = null; } }
 
   function feedModal() {
     const F = P.foods || {}, left = P.rewardLeft;
@@ -314,7 +327,7 @@
     const rc = el.getBoundingClientRect(), sc = layer().getBoundingClientRect();
     const f = document.createElement('div'); f.className = 'pet-food'; f.textContent = r.food.icon; f.style.left = (rc.left - sc.left + rc.width / 2 - 15) + 'px'; f.style.bottom = (sc.bottom - rc.top - 70) + 'px';
     layer().appendChild(f); setTimeout(() => f.remove(), 700);
-    await delay(550); el.classList.add('eating'); SFX.play('chew'); say(el, 'Nyam-nyam! Mazali! 😋', 2600);
+    await delay(550); el.classList.add('eating'); el._p3d && el._p3d.play('eat'); SFX.play('chew'); say(el, 'Nyam-nyam! Mazali! 😋', 2600);
     P.e = r.energy; P.eAt = Date.now(); P.stars = r.stars; P.rewardLeft = r.rewardLeft; refreshCard();
     try { meData.stars = r.stars; if (r.reward) meData.power = r.power; setStarsUI(); } catch (e) {}
     await delay(1300); hearts(el, 7); haptic('medium');
@@ -332,6 +345,23 @@
       if (!r.ok) { if (r.error) toast(r.error); return; }
       P.d = { ...P.d, ...r.pet }; paint(myEl(), P.d.type, P.d.outfit); haptic('light'); SFX.play('giggle'); dressModal();
     });
+  }
+  /* ---------- 🔄 3D ko'rish oynasi: barmoq bilan 360° aylantirish + harakatlar ---------- */
+  function view3dModal() {
+    if (!is3d()) return;
+    modal(`<h3>🔄 3D qahramon</h3><p>Barmog'ingiz bilan chapga yoki o'ngga sudrang — qahramon 360° silliq aylanadi.</p>
+      <div id="pt3dBox" class="pt3d-box"></div>
+      <div class="pt3d-btns"><button class="pt-b" data-m="a" data-k="walk">🚶 Yurish</button><button class="pt-b" data-m="a" data-k="wave">👋 Salom</button><button class="pt-b" data-m="a" data-k="dance">🕺 Raqs</button>
+        <button class="pt-b" data-m="a" data-k="jump">🦘 Sakrash</button><button class="pt-b" data-m="a" data-k="laugh">😂 Kulish</button><button class="pt-b" data-m="a" data-k="cry">😢 Yig'lash</button></div>
+      <button class="pt-b" data-m="close">Yopish</button>`, (a, b) => {
+      if (a === 'close') return closeModal();
+      const c = P.v3; if (a !== 'a' || !c) return;
+      const k = b.dataset.k; haptic('light');
+      if (k === 'walk') { c._w = !c._w; c.walk(c._w); b.textContent = c._w ? '⏹ To\'xta' : '🚶 Yurish'; return; }
+      if (k === 'laugh' || k === 'jump') SFX.play('giggle'); else if (k === 'wave') SFX.play('talk'); else if (k === 'dance') SFX.play('hello');
+      c.play(k, k === 'cry' ? 5000 : undefined);
+    });
+    try { P.v3 = Pet3D.create($('#pt3dBox'), { outfit: (P.d && P.d.outfit) || {}, viewer: true }); P.v3.face(0); } catch (e) { console.error(e); closeModal(); toast('3D ochilmadi'); }
   }
   function pickModal() {
     const list = ['snowman', 'deer', 'cat', 'fairy'].concat(P.pngOk ? ['custom'] : []);
@@ -351,15 +381,15 @@
     const oid = cur && cur.oid, nm = (cur && cur.ow && cur.ow.name) || "do'stim";
     const r = await api('/api/pet/of?uid=' + encodeURIComponent(oid));
     if (!cur || cur.oid !== oid || P.mode !== 'visit') return;
-    let fe = frEl(); if (fe) fe.remove();
+    let fe = frEl(); if (fe) killPet(fe);
     fe = mkPet('petFriend', 'friend');
     const fp = (r && r.ok && r.pet) || { type: 'snowman', outfit: {} };
-    paint(fe, fp.type, fp.outfit); setX(fe, 68, 0); face_(fe, -1); fe.querySelector('.pet-flip').style.transform = 'scaleX(-1)';
+    paint(fe, fp.type, fp.outfit); setX(fe, 68, 0); face_(fe, -1); if (!fe._p3d) fe.querySelector('.pet-flip').style.transform = 'scaleX(-1)';
     fe.querySelector('.pet-inner').addEventListener('click', () => onTap(fe));
     const me_ = myEl(); setX(me_, -22, 0); P.x = 30; face_(me_, 1); void me_.offsetWidth;
     SFX.play('hello'); haptic('light');
     walkTo(me_, 32, 2300, () => {                                      // do'stning archasiga yugurib kiradi
-      me_.classList.add('waving'); fe.classList.add('waving');
+      waveOn(me_); waveOn(fe);
       say(me_, `Salom, ${nm.split(' ')[0]}! 👋`, 3200); setTimeout(() => say(fe, 'Xush kelibsiz! 🎄', 3000), 700);
       setTimeout(() => { me_.classList.remove('waving'); fe.classList.remove('waving'); }, 2600);
     });
@@ -370,7 +400,7 @@
     if (!r.ok) { P.busy = false; if (r.error) toast(r.error); return; }
     const el = myEl(), fe = frEl(), nm = ((cur.ow && cur.ow.name) || "do'stingiz").split(' ')[0];
     walkTo(el, 46, 1500, () => {
-      SFX.play('tada'); haptic('medium'); el.classList.add('waving'); hearts(el, 12); if (fe) { anim(fe, 'pet-jump', 800); hearts(fe, 8); }
+      SFX.play('tada'); haptic('medium'); waveOn(el); hearts(el, 12); if (fe) { anim(fe, 'pet-jump', 800); hearts(fe, 8); }
       let g = $('#ptGreet'); if (g) g.remove();
       g = document.createElement('div'); g.id = 'ptGreet'; g.className = 'pt-greet';
       g.innerHTML = `<div class="gift">🎁</div><b>Tabrik! ✨</b><span>${esc(myName().split(' ')[0])}ning qahramoni sizga sovg‘a va tabrik qoldirdi</span>`;
@@ -397,7 +427,7 @@
   async function mountOwn() {
     if (!layerEnsure()) return;
     if (!P.d && !(await load())) return;
-    let el = myEl(); if (el) el.remove(); const f = frEl(); if (f) f.remove();
+    let el = myEl(); if (el) killPet(el); const f = frEl(); if (f) killPet(f);
     el = mkPet('petMe'); paint(el, P.d.type, P.d.outfit);
     el.querySelector('.pet-inner').addEventListener('click', () => onTap(el));
     el.querySelector('.pet-bubble').addEventListener('click', e => { const b = e.currentTarget; if (b._tap) { e.stopPropagation(); b.classList.remove('show'); doAct(b._act || 'baraka'); } });
@@ -405,7 +435,7 @@
     setX(el, -24, 0); void el.offsetWidth; P.x = 36;
     SFX.play('hello');
     walkTo(el, 36, 3000, () => {                                       // chetdan yurib kiradi, qo'l silkitadi, salom beradi
-      el.classList.add('waving'); setTimeout(() => el.classList.remove('waving'), 2400);
+      waveOn(el); setTimeout(() => el.classList.remove('waving'), 2400);
       say(el, `Salom, ${myName().split(' ')[0]}! Bugun kayfiyating zo'rmi? ✨`, 4800); P.lastTouch = Date.now();
     });
     roam();
@@ -419,7 +449,7 @@
     if (mode === 'own') {
       if (!P.mounted || prev !== 'own') {
         if (!P.mounted) mountOwn();
-        else { const f = frEl(); if (f) f.remove(); P.mode = 'own'; buildCard(); setX(myEl(), 36, 0); P.x = 36; walkTo(myEl(), 40, 600); }
+        else { const f = frEl(); if (f) killPet(f); P.mode = 'own'; buildCard(); setX(myEl(), 36, 0); P.x = 36; walkTo(myEl(), 40, 600); }
       }
     } else {
       const go = () => { P.mode = 'visit'; buildCard(); setupVisit(); };
@@ -434,7 +464,7 @@
     if (s) { SFX.on = !SFX.on; try { localStorage.setItem('qa_pet_sfx', SFX.on ? '1' : '0'); } catch (x) {} refreshCard(); toast(SFX.on ? '🔊 Qahramon ovozi yoqildi' : '🔇 Qahramon ovozi o‘chirildi'); if (SFX.on) SFX.play('giggle'); return; }
     if (!b || !P.d) return;
     const a = b.dataset.p;
-    if (a === 'feed') return feedModal(); if (a === 'dress') return dressModal(); if (a === 'pick') return pickModal(); if (a === 'greet') return greet();
+    if (a === 'feed') return feedModal(); if (a === 'dress') return dressModal(); if (a === 'pick') return pickModal(); if (a === 'greet') return greet(); if (a === 'view3d') return view3dModal(); if (a === 'cry') { const m3 = myEl(); if (m3 && m3._p3d) { m3._p3d.play('cry', 6000); say(m3, 'Huuu... 😢', 3000, false, true); } return; }
   });
 
   /* ---------- 👑 Admin: maxsus shaffof PNG qahramon (CUSTOM_PET_PNG_URL) ---------- */

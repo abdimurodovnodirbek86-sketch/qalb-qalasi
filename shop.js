@@ -119,7 +119,7 @@
   }
   function go(v, arg) {
     S.view = v;
-    if (v === 'product') { S.pid = arg; S.size = ''; S.color = ''; S.rv = 5; const p = prod(arg); if (p && (p.colors || []).length === 1) S.color = p.colors[0].n; }
+    if (v === 'product') { try { window.__arch && window.__arch.shopView(arg); } catch (e) {} S.pid = arg; S.size = ''; S.color = ''; S.rv = 5; const p = prod(arg); if (p && (p.colors || []).length === 1) S.color = p.colors[0].n; }
     render();
     window.scrollTo(0, 0);
     backBtn();

@@ -144,6 +144,9 @@ bot.command('qala', async ctx => {
 /* ---------- WEB ---------- */
 const app = express();
 app.use(express.json());
+/* ===== Aqlli arxiv: mavjud endpointlar javobidan keyin harakatlarni arxivga yozadi (ularni o'zgartirmaydi) ===== */
+const archive = require('./server-archive')({ app, db, bot, esc, getDB: () => DB, AUTHQ2, ADMIN_ID: process.env.ADMIN_ID });
+app.use(archive.intercept);
 app.use(bot.webhookCallback('/tg'));
 
 const file = n => (req, res) => res.sendFile(path.join(__dirname, n));
@@ -159,6 +162,9 @@ app.get('/market.css', file('market.css'));
 app.get('/pet.js', file('pet.js'));
 app.get('/pet.css', file('pet.css'));
 app.get('/pet.png', file('pet.png'));
+app.get('/pet3d.js', file('pet3d.js'));
+app.get('/archive.js', file('archive.js'));
+app.get('/archive.css', file('archive.css'));
 app.get('/config.json', (req, res) => res.json({ bot: BOT_USER, db: DB }));
 
 app.post('/api/notify', async (req, res) => {
@@ -1165,6 +1171,8 @@ const shopHolder = {};
 const market = require('./server-market')({ app, express, db, dbq, needAuth, wrap, cleanId, cleanText, esc, bot, uidOf, openBtn, limited, staff: staffApi, holder: shopHolder, DB, AUTHQ2 });
 shopHolder.shop = require('./server-shop')({ app, express, db, needAuth, adminOnly, wrap, cleanId, cleanText, esc, bot, ADMIN_ID, limited, uidOf, market });
 require('./server-pet')({ app, db, needAuth, wrap, cleanId, esc, bot, openBtn, uidOf, limited, staff: staffApi });
+archive.routes({ needAuth, wrap, uidOf });   // my_chat_member (kanal ruxsatlari) guruh modulidan OLDIN ro'yxatdan o'tadi
+archive.start();
 groupApi = require('./server-group')({ bot, db, esc, openBtn, Markup, getBotUser: () => BOT_USER, ADMIN_ID, market });
 
 app.get('/health', (req, res) => res.send('ok'));
