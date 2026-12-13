@@ -17,9 +17,12 @@ module.exports = function mountArchive(ctx) {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const pad = n => String(n).padStart(2, '0');
   const stamp = t => new Date((t || Date.now()) + TZ).toISOString().slice(0, 16).replace('T', ' ');
+  const stampS = t => new Date((t || Date.now()) + TZ).toISOString().slice(0, 19).replace('T', ' ');   // soniyagacha
   const dayTk = () => new Date(Date.now() + TZ).toISOString().slice(0, 10);
-  const clean = s => String(s == null ? '' : s).replace(/\s*[\r\n]+\s*/g, ' ⏎ ').replace(/\|/g, '¦').trim().slice(0, 700);
-  const line = (cat, who, detail, t) => `[${stamp(t)}] | ${cat} | ${clean(who) || '—'} | ${clean(detail) || '—'}`;
+  const clean = s => String(s == null ? '' : s).replace(/\s*[\r\n]+\s*/g, ' ⏎ ').replace(/\|/g, '¦').trim().slice(0, 4000);
+  const line = (cat, who, detail, t) => `[${stampS(t)}] | ${cat} | ${clean(who) || '—'} | ${clean(detail) || '—'}`;
+  // TAFSILOT tuzilmasi:  <yo'nalish> <harakat> :: <to'liq matn> :: <qo'shimcha>     (➡️ chiqdi · ⬅️ keldi)
+  const det = (dir, verb, text, extra) => `${dir === 'out' ? '➡️ ' : dir === 'in' ? '⬅️ ' : ''}${verb} :: ${text || ''} :: ${extra || ''}`;
   const fmtSize = n => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
   const hits = new Map();
   const rate = (k, max, ms) => { const now = Date.now(), a = (hits.get(k) || []).filter(t => now - t < ms); if (a.length >= max) { hits.set(k, a); return true; } a.push(now); hits.set(k, a); return false; };
@@ -56,12 +59,14 @@ module.exports = function mountArchive(ctx) {
   }
 
   /* ===================== 2. updateUserArchive: har bir foydalanuvchi uchun BITTA yangilanadigan fayl ===================== */
+  let hooks = {};                                                        // server-adapt.js (xarakter tahlili) shu yerga ulanadi
   const seen = new Set(), pendingUsers = new Set(), retries = new Map();
   let timer = null, pumping = false;
 
   async function log(uid, cat, whoStr, detail, t) {                       // tashqaridan chaqiriladigan asosiy funksiya
     try {
       uid = String(uid); if (!/^\d{3,15}$/.test(uid)) return;
+      try { hooks.onLog && hooks.onLog(uid, cat, whoStr, String(detail || '')); } catch (e) {}
       await db('POST', 'archivePending/' + uid, { l: line(cat, whoStr, detail, t), t: t || Date.now() });
       let urgent = false;
       if (!seen.has(uid)) { const m = await db('GET', `archives/${uid}/channelMessageId`); seen.add(uid); urgent = !m || typeof m === 'object'; }   // yangi foydalanuvchi → fayl DARHOL yaratiladi
@@ -88,10 +93,43 @@ module.exports = function mountArchive(ctx) {
   }
 
   const fileName = (uid, part) => part > 1 ? `user_${uid}_p${part}.txt` : `user_${uid}.txt`;
-  function buildFile(uid, meta, text, part) {
-    const head = ['===== QALB ARCHASI · FOYDALANUVCHI ARXIVI =====', `Ism: ${meta.name || '—'}`, `ID: ${uid}`, `Username: ${meta.username ? '@' + meta.username : '—'}`,
-      `Birinchi harakat: ${meta.firstAt ? stamp(meta.firstAt) : '—'}`, part > 1 ? `Qism: ${part}-qism (oldingi qismlar alohida fayllarda)` : '', 'Format: [SANA VAQT] | [KATEGORIYA] | [KIM BILAN] | [TAFSILOT]', '='.repeat(52), ''].filter((x, i) => x !== '' || i === 8);
-    return Buffer.from(head.join('\n') + '\n' + text, 'utf8');
+  const ICON = { MAKTUB: '💌', CHAT: '💬', REAKSIYA: '❤️', "SOVG'A": '🎁', MEHMON: '🚪', LAYK: '👍', SHAM: '🕯️', VAZIFA: '🎯', TEST: '🧩', SANDIQ: '📦', YUTUQ: '🏆', "DO'KON": '🛍️', YULDUZ: '⭐', QAHRAMON: '⛄', SAVOL: '❓', "O'YIN": '🎮', KAPSULA: '⏳', KINO: '🎬', PROFIL: '📱' };
+  const DAYS = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba'];
+  const LINE_RE = /^\[(\d{4}-\d\d-\d\d) (\d\d:\d\d(?::\d\d)?)\] \| ([^|]*?) \| ([^|]*?) \| ([\s\S]*)$/;
+  const unwrap = t => String(t || '').split(' ⏎ ');
+  function buildFile(uid, meta, text, part) {                            // har bir harakat — alohida "karta": vaqt (soniyagacha), kim → kimga, to'liq matn, qo'shimcha
+    const bar = '━'.repeat(30);
+    const rows = String(text || '').split('\n').filter(Boolean).map(l => {
+      const m = l.match(LINE_RE); if (!m) return { d: null, raw: l, cat: '', who: '', detail: l, t: '' };
+      return { d: m[1], t: m[2].length === 5 ? m[2] + ':00' : m[2], cat: m[3].trim(), who: m[4].trim(), detail: m[5], raw: l };
+    });
+    const stats = {}, people = {};
+    rows.forEach(r => { if (r.cat) stats[r.cat] = (stats[r.cat] || 0) + 1; if (r.who && r.who !== '—' && /\(\d{3,15}\)$/.test(r.who)) people[r.who] = (people[r.who] || 0) + 1; });
+    const lastRow = [...rows].reverse().find(r => r.d), last = lastRow ? `${lastRow.d} ${lastRow.t}` : '—';
+    const out = ['🎄 QALB ARCHASI', '📁 FOYDALANUVCHI ARXIVI' + (part > 1 ? ` · ${part}-qism` : ''), bar, '',
+      `👤 Ism: ${meta.name || '—'}`, `🆔 ID: ${uid}`, `🔗 Username: ${meta.username ? '@' + meta.username : '—'}`,
+      `🕐 Birinchi harakat: ${meta.firstAt ? stampS(meta.firstAt) : '—'}`, `🕑 Oxirgi harakat: ${last}`, `📊 Jami harakat: ${meta.lines || rows.length} ta`];
+    const keys = Object.keys(stats).sort((a, b) => stats[b] - stats[a]);
+    if (keys.length) { out.push('', '📈 STATISTIKA' + (part > 1 ? ' (shu qism)' : '')); keys.forEach(k => out.push(`   ${ICON[k] || '📝'} ${k} — ${stats[k]} ta`)); }
+    const top = Object.keys(people).sort((a, b) => people[b] - people[a]).slice(0, 5);
+    if (top.length) { out.push('', '👥 ENG KO‘P MULOQOT'); top.forEach((k, i) => out.push(`   ${i + 1}. ${k} — ${people[k]} ta harakat`)); }
+    out.push('', bar, '📖 HARAKATLAR TARIXI (vaqt Toshkent bo‘yicha, soniyagacha)');
+    if (!rows.length) out.push('', '(hozircha yozuv yo‘q)');
+    let day = null;
+    rows.forEach(r => {
+      if (r.d && r.d !== day) { day = r.d; out.push('', '', `━━ 📅 ${day} · ${DAYS[new Date(day + 'T00:00:00Z').getUTCDay()]} ━━`); }
+      const parts = r.detail.split(' :: '), structured = parts.length >= 2;
+      let head = (structured ? parts[0] : '').trim(), body = structured ? (parts[1] || '').trim() : r.detail.trim(), extra = structured ? (parts[2] || '').trim() : '';
+      const dir = head.startsWith('➡️') ? 'out' : head.startsWith('⬅️') ? 'in' : '';
+      const verb = head.replace(/^(➡️|⬅️)\s*/, '');
+      out.push('', `🕒 ${r.t || '—'} · ${ICON[r.cat] || '📝'} ${r.cat || 'HARAKAT'}${dir === 'out' ? ' · ➡️ CHIQQAN' : dir === 'in' ? ' · ⬅️ KELGAN' : ''}`);
+      if (verb) out.push(`   🔸 Harakat: ${verb}`);
+      if (r.who && r.who !== '—') out.push(`   👥 ${dir === 'out' ? 'Kimga' : dir === 'in' ? 'Kimdan' : 'Kim bilan'}: ${r.who}`);
+      if (body) { const bl = unwrap(body); if (bl.length === 1) out.push(`   📝 Matn: ${bl[0]}`); else { out.push('   📝 Matn:'); bl.forEach(x => out.push(`        ${x}`)); } }
+      if (extra) out.push(`   ℹ️ ${extra}`);
+    });
+    out.push('', '', bar, `🕒 Yangilandi: ${stamp()} (Toshkent vaqti)`, '🔒 Maxfiy — faqat Ega uchun');
+    return Buffer.from(out.join('\n') + '\n', 'utf8');
   }
   const caption = (uid, meta, lines) => `👤 ${meta.name || '—'} · ${uid}${meta.username ? ' · @' + meta.username : ''}\n🕒 ${stamp()} · ${lines} qator`;
 
@@ -224,43 +262,53 @@ module.exports = function mountArchive(ctx) {
   function intercept(req, res, next) {                                    // mavjud endpointlarni O'ZGARTIRMASDAN, muvaffaqiyatli javobdan keyin arxivga yozadi
     if (req.method === 'POST' && ROUTE_RE.test(req.path)) {
       const oj = res.json.bind(res);
-      res.json = function (b) { try { if (b && b.ok !== false && !b.error && req.uid) setImmediate(() => fromRoute(req, b).catch(() => {})); } catch (e) {} return oj(b); };
+      res.json = function (b) { try { if (b && b.ok !== false && !b.error && req.uid) setImmediate(() => fromRoute(req, b).catch(e => console.error('fromRoute xato:', e.message))); } catch (e) {} return oj(b); };
     }
     next();
   }
+  const okId = v => /^\d{3,15}$/.test(String(v || ''));
+  async function both(uid, peer, cat, o) {                                // kim → kimga: yuboruvchining ham, qabul qiluvchining ham arxiviga yoziladi
+    const ex = o.extra || '';
+    await log(uid, cat, peer ? await who(peer) : (o.who || '—'), det('out', o.outVerb, o.text, ex));
+    if (okId(peer) && String(peer) !== String(uid)) await log(peer, cat, await who(uid), det('in', o.inVerb, o.text, ex));
+  }
   async function fromRoute(req, b) {
     const uid = req.uid, p = req.path.slice(5), body = req.body || {};
+    try { hooks.onRoute && hooks.onRoute(uid, p, body, b); } catch (e) {}
     if (p === 'chat/send') {
-      const c = await db('GET', 'chats/' + cleanId(body.id)); if (!c || c.error) return;
+      const cid = cleanId(body.id), c = await db('GET', 'chats/' + cid); if (!c || c.error) return;
       const peer = c.a === uid ? c.b : c.a;
-      return log(uid, 'CHAT', await who(peer), `"${body.text}"${c.anon && !c.revealed ? ' [anonim chat]' : ''}`);
+      return both(uid, peer, 'CHAT', { outVerb: 'xabar yubordi', inVerb: 'sizga xabar yozdi', text: body.text, extra: [c.anon && !c.revealed ? 'anonim chat' : '', 'chat #' + cid].filter(Boolean).join(' · ') });
     }
-    if (p === 'gift/send') return log(uid, "SOVG'A", await who(cleanId(body.to)), `${body.type} sovg'a yubordi${body.note ? ` · "${body.note}"` : ''}`);
-    if (p === 'baraka/open') return log(uid, 'YUTUQ', 'Baraka Qutisi', `${b.title || ''} ${b.text || ''}`);
-    if (p === 'capsule/letter') return log(uid, 'KAPSULA', await who(cleanId(body.to)), `2027 kapsulasiga maktub: "${body.text}"`);
+    if (p === 'gift/send') return both(uid, cleanId(body.to), "SOVG'A", { outVerb: "sovg'a yubordi", inVerb: "sovg'a oldi", text: String(body.type || ''), extra: body.note ? `izoh: ${body.note}` : '' });
+    if (p === 'baraka/open') return log(uid, 'YUTUQ', 'Baraka Qutisi', det('', 'qutini ochdi', `${b.title || ''} ${b.text || ''}`.trim(), ''));
+    if (p === 'capsule/letter') return both(uid, cleanId(body.to), 'KAPSULA', { outVerb: '2027 kapsulasiga maktub yozdi', inVerb: 'sizga kapsula maktubi qoldirdi', text: body.text, extra: '' });
     if (p === 'shop/order') {
       const pr = await db('GET', 'shop/products/' + cleanId(body.pid));
-      return log(uid, "DO'KON", (pr && pr.name) || cleanId(body.pid), `Buyurtma #${b.id || ''}: o'lcham ${body.size || '—'}, rang ${body.color || '—'}, jami ${b.total || '?'} so'm${body.promo ? `, promokod ${body.promo}` : ''}`);
+      return log(uid, "DO'KON", (pr && pr.name) || cleanId(body.pid), det('', 'buyurtma berdi', `o'lcham ${body.size || '—'}, rang ${body.color || '—'}, jami ${b.total || '?'} so'm`, `buyurtma #${b.id || ''}${body.promo ? ` · promokod ${body.promo}` : ''}${pr && pr.shopName ? ` · do'kon: ${pr.shopName}` : ''}`));
     }
-    if (p === 'shop/review') return log(uid, "DO'KON", cleanId(body.pid), `Sharh: ${body.rating}★ "${body.text}"`);
-    if (p === 'shop/promo/redeem') return log(uid, 'YULDUZ', 'Promokod', `${body.cost} ⭐ evaziga ${b.code || ''} (−${b.pct || ''}%) oldi`);
-    if (p === 'support/ask') return log(uid, 'SAVOL', 'Sotuvchi/Yordam', `"${body.text}"`);
-    if (p === 'pet/greet') return log(uid, 'QAHRAMON', await who(cleanId(body.to)), 'qahramon orqali tabrik yubordi');
-    if (p === 'pet/feed') return log(uid, 'QAHRAMON', 'Ovqat', `${body.food} berdi${b.reward ? ` · +${b.reward} reyting` : ''}`);
-    const g = p.match(/^(match|mys|race)\/(\w+)$/); if (g) return log(uid, "O'YIN", g[1], `${g[2]} ${cleanId(body.id || body.code || body.room || '')}`);
+    if (p === 'shop/review') return log(uid, "DO'KON", cleanId(body.pid), det('', 'sharh qoldirdi', body.text, `baho: ${body.rating}★`));
+    if (p === 'shop/promo/redeem') return log(uid, 'YULDUZ', 'Promokod', det('', 'yulduzni promokodga almashtirdi', `${b.code || ''} (−${b.pct || ''}%)`, `${body.cost} ⭐ sarflandi`));
+    if (p === 'support/ask') return log(uid, 'SAVOL', 'Sotuvchi/Yordam', det('', 'savol yubordi', body.text, ''));
+    if (p === 'pet/greet') return both(uid, cleanId(body.to), 'QAHRAMON', { outVerb: 'qahramon orqali tabrik yubordi', inVerb: 'qahramon orqali tabrik oldi', text: '', extra: '' });
+    if (p === 'pet/feed') return log(uid, 'QAHRAMON', 'Ovqatlantirish', det('', 'qahramonga ovqat berdi', String(body.food || ''), b.reward ? `+${b.reward} reyting bali` : ''));
+    const g = p.match(/^(match|mys|race)\/(\w+)$/); if (g) return log(uid, "O'YIN", g[1], det('', g[2], '', cleanId(body.id || body.code || body.room || '')));
   }
   async function fromClient(uid, b) {                                     // ilova to'g'ridan-to'g'ri Firebase'ga yozgan harakatlar (archive.js yuboradi)
     const p = String(b.p || ''), v = b.v && typeof b.v === 'object' ? b.v : {}; let m;
-    if ((m = p.match(/^letters\/(\w+)$/))) return log(uid, 'MAKTUB', await who(m[1]), `${v.kind === 'wish' ? '[tilak] ' : ''}${v.anon ? '(anonim) ' : ''}"${v.text}"`);
-    if ((m = p.match(/^reactions\/(\w+)$/))) return log(uid, 'REAKSIYA', await who(m[1]), `${v.type || 'reaksiya'} tashladi`);
-    if ((m = p.match(/^chests\/(\w+)$/))) { const o = m[1].split('_').find(x => x !== uid) || ''; return log(uid, 'SANDIQ', o ? await who(o) : '—', `"${v.text}"`); }
-    if ((m = p.match(/^visits\/(\w+)\/(\w+)$/))) { if (rate('v' + uid + m[1], 1, 1800e3)) return; return log(uid, 'MEHMON', await who(m[1]), 'archasiga kirdi'); }
-    if ((m = p.match(/^likes\/(\w+)\/(\w+)$/))) return log(uid, 'LAYK', await who(m[1]), v === null || b.v === null || b.v === false ? 'laykni olib tashladi' : 'layk bosdi');
-    if (/^users\/\w+\/lit\/[\d-]+$/.test(p)) return log(uid, 'SHAM', '—', 'sham yoqdi');
-    if (/^quests\/\w+\/[\d-]+$/.test(p)) return log(uid, 'VAZIFA', '—', 'kunlik vazifa holati yangilandi');
-    if ((m = p.match(/^castles\/\w+\/catAns\/(\w+)$/))) return log(uid, 'TEST', '—', `${m[1]} bo'limida savolga javob berdi`);
-    if (b.kind === 'shop_view') { if (rate('sv' + uid + b.pid, 1, 600e3)) return; const pr = await db('GET', 'shop/products/' + cleanId(b.pid)); return log(uid, "DO'KON", (pr && pr.name) || cleanId(b.pid), `kiyimni ko'rdi${pr && pr.shopName ? ' · ' + pr.shopName : ''}`); }
-    if (b.kind === 'cinema') return log(uid, 'KINO', clean(b.title).slice(0, 80), "ko'rdi");
+    try { hooks.onClient && hooks.onClient(uid, b); } catch (e) {}
+    if (b.kind === 'wish' && b.on) { if (rate('wi' + uid + b.pid, 1, 600e3)) return; const pr = await db('GET', 'shop/products/' + cleanId(b.pid)); return log(uid, "DO'KON", (pr && pr.name) || cleanId(b.pid), det('', "sevimlilarga qo'shdi", '', '')); }
+    if (b.kind === 'shop_share') { const pr = await db('GET', 'shop/products/' + cleanId(b.pid)); return log(uid, "DO'KON", (pr && pr.name) || cleanId(b.pid), det('', "kiyimni do'stiga yubordi (fikr so'rash uchun)", '', '')); }
+    if ((m = p.match(/^letters\/(\w+)$/))) return both(uid, m[1], 'MAKTUB', { outVerb: 'maktub yozdi', inVerb: 'sizga maktub yozdi', text: v.text, extra: [v.kind === 'wish' ? 'tilak maktubi' : '', v.anon ? 'anonim yuborilgan (qabul qiluvchiga ismi ko‘rinmagan)' : 'ochiq yuborilgan'].filter(Boolean).join(' · ') });
+    if ((m = p.match(/^reactions\/(\w+)$/))) return both(uid, m[1], 'REAKSIYA', { outVerb: 'reaksiya tashladi', inVerb: 'sizning archangizga reaksiya tashladi', text: String(v.type || ''), extra: '' });
+    if ((m = p.match(/^chests\/(\w+)$/))) { const o = m[1].split('_').find(x => x !== uid) || ''; return both(uid, o, 'SANDIQ', { outVerb: 'sandiqqa xabar yozdi', inVerb: 'sandiqda sizga xabar qoldirdi', text: v.text, extra: '' }); }
+    if ((m = p.match(/^visits\/(\w+)\/(\w+)$/))) { if (m[1] === uid || rate('v' + uid + m[1], 1, 1800e3)) return; return both(uid, m[1], 'MEHMON', { outVerb: 'archasiga mehmon bo‘lib kirdi', inVerb: 'sizning archangizga mehmon bo‘lib kirdi', text: '', extra: '' }); }
+    if ((m = p.match(/^likes\/(\w+)\/(\w+)$/))) { if (m[1] === uid) return; const off = b.v === null || b.v === false; return both(uid, m[1], 'LAYK', { outVerb: off ? 'laykni olib tashladi' : 'layk bosdi', inVerb: off ? 'laykini olib tashladi' : 'sizning archangizga layk bosdi', text: '', extra: '' }); }
+    if (/^users\/\w+\/lit\/[\d-]+$/.test(p)) return log(uid, 'SHAM', 'O‘z archasi', det('', 'sham yoqdi', '', ''));
+    if (/^quests\/\w+\/[\d-]+$/.test(p)) return log(uid, 'VAZIFA', 'Kunlik vazifalar', det('', 'vazifa holati yangilandi', '', ''));
+    if ((m = p.match(/^castles\/\w+\/catAns\/(\w+)$/))) return log(uid, 'TEST', 'Savollar', det('', 'savolga javob berdi', '', `bo'lim: ${m[1]}`));
+    if (b.kind === 'shop_view') { if (rate('sv' + uid + b.pid, 1, 600e3)) return; const pr = await db('GET', 'shop/products/' + cleanId(b.pid)); return log(uid, "DO'KON", (pr && pr.name) || cleanId(b.pid), det('', "kiyimni ko'rdi", '', pr && pr.shopName ? `do'kon: ${pr.shopName}` : '')); }
+    if (b.kind === 'cinema') return log(uid, 'KINO', clean(b.title).slice(0, 80), det('', "ko'rdi", '', ''));
   }
 
   /* ===================== Marshrutlar (server.js oxirida chaqiriladi) ===================== */
@@ -291,5 +339,5 @@ module.exports = function mountArchive(ctx) {
     setInterval(() => backupTick().catch(() => {}), 30000); setTimeout(() => backupTick().catch(() => {}), 20000);
   }
 
-  return { intercept, routes, start, log, checkChannelPermissions, runBackup, sendUserArchive };
+  return { intercept, routes, start, log, checkChannelPermissions, runBackup, sendUserArchive, buildFile, sendDoc, setHooks: h => { hooks = h || {}; } };
 };

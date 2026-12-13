@@ -54,6 +54,7 @@
     on ? S.wish.add(id) : S.wish.delete(id);
     saveWish(); hap();
     apiX('/api/shop/wishlist', 'POST', { pid: id, on }).catch(() => {});
+    adEvent({ kind: 'wish', pid: id, on }); if (on && S.view === 'product' && S.pid === id) nudge(id, 'wish');
     if (S.view === 'list' && S.cat === 'wish' && !on) return render();
     refreshWishUI();
   }
@@ -117,9 +118,30 @@
     go('list');
     if (pid && prod(pid)) go('product', pid);
   }
+  /* ---------- 🧠 Adaptiv AI: oldindan taxmin (ikkilanish) va shaxsiy stilist ---------- */
+  const adEvent = b => { try { window.__arch && window.__arch.event && window.__arch.event(b); } catch (e) {} };
+  function clearNudge() { clearTimeout(S.dwellT); const n = $('#shNudge'); if (n) n.remove(); }
+  function nudge(pid, why) {
+    S.nudged = S.nudged || new Set(); if (S.nudged.has(pid) || S.view !== 'product' || S.pid !== pid || $('#shNudge')) return; S.nudged.add(pid);
+    const d = document.createElement('div'); d.id = 'shNudge'; d.className = 'sh-nudge';
+    d.innerHTML = `<span class="ic">⛄</span><div class="tx">🤔 Ikkilanyapsanmi? Eng yaqin dugonangga yubor, senga yarashishini aytsin!</div><button class="go" data-a="nudgeGo" data-id="${esc(pid)}">📤 Dugonamga yuborish</button><button class="x" data-a="nudgeX" aria-label="Yopish">✕</button>`;
+    (root() || document.body).appendChild(d); hap();
+  }
+  async function shareFriend(pid) {                                          // dugonaga "fikr so'rash" havolasi (ochiq, bot orqali mini-ilovada aynan shu kiyim ochiladi)
+    let bot = (window.__adapt && window.__adapt.bot) || ''; if (!bot) { try { bot = (await (await fetch('/config.json')).json()).bot || ''; } catch (e) {} }
+    if (!bot) return toast('Bot topilmadi');
+    const p = prod(pid), link = `https://t.me/${bot}?start=p_${pid}`, text = `Dugonam, bu libos menga yarashadimi? 👗${p ? ' ' + p.name : ''} Fikringni ayt!`;
+    adEvent({ kind: 'shop_share', pid });
+    const url = 'https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(text);
+    try { if (tg && tg.openTelegramLink) return tg.openTelegramLink(url); } catch (e) {} window.open(url, '_blank');
+  }
+  function foryou() {
+    const a = window.__adapt && window.__adapt.data, sg = a && a.suggestion; if (S.cat !== 'all' || S.seller !== 'all' || !sg || !prod(sg.pid)) return '';
+    return `<button class="sh-foryou" data-a="foryou" data-id="${esc(sg.pid)}"><span class="ic">🧵</span><div><b>Siz uchun</b><span>${sg.size ? esc(sg.size) + ' o‘lchamda yangi libos: ' : 'Yangi libos: '}«${esc(sg.name)}»</span></div></button>`;
+  }
   function go(v, arg) {
-    S.view = v;
-    if (v === 'product') { try { window.__arch && window.__arch.shopView(arg); } catch (e) {} S.pid = arg; S.size = ''; S.color = ''; S.rv = 5; const p = prod(arg); if (p && (p.colors || []).length === 1) S.color = p.colors[0].n; }
+    S.view = v; clearNudge();
+    if (v === 'product') { try { window.__arch && window.__arch.shopView(arg); } catch (e) {} const pid0 = arg; S.dwellT = setTimeout(() => { if (S.view === 'product' && S.pid === pid0) { adEvent({ kind: 'shop_dwell', pid: pid0, ms: 10000 }); nudge(pid0, 'dwell'); } }, 10000); S.pid = arg; S.size = ''; S.color = ''; S.rv = 5; const p = prod(arg); if (p && (p.colors || []).length === 1) S.color = p.colors[0].n; }
     render();
     window.scrollTo(0, 0);
     backBtn();
@@ -152,6 +174,7 @@
       ${shopAdm() ? '<button class="sh-iconbtn" data-a="admin" aria-label="Boshqarish">⚙️</button>' : ''}</div>
     </div>
     ${stories()}
+    ${foryou()}
     <div class="sh-cats">${CATS.map(c => `<button class="sh-chip${S.cat === c[0] ? ' on' : ''}" data-a="cat" data-k="${c[0]}">${esc(c[0] === 'wish' ? `❤️ Sevimlilar (${wishCount()})` : c[1])}</button>`).join('')}</div>
     <button class="sh-star-banner" data-a="promoModal"><div><b>⭐ Yulduzlar bilan chegirma olish</b><span>${Object.entries(S.cfg.tiers).map(([c, p]) => `${c}⭐ = ${p}%`).join(' · ')} · sizda ${bal} ⭐</span></div><i>🎟</i></button>
     ${S.promo ? `<div class="sh-promo-on"><span>🎟 ${esc(S.promo.code)} · −${S.promo.pct}% faol</span><button data-a="promoOff">Bekor</button></div>` : ''}
@@ -469,13 +492,16 @@
     const id = b.dataset.id;
     if (a === 'heart') return toggleWish(id);
     if (a === 'retry') return shopOpen();
+    if (a === 'nudgeGo') return shareFriend(b.dataset.id);
+    if (a === 'nudgeX') return clearNudge();
+    if (a === 'foryou') return go('product', b.dataset.id);
     if (a === 'back') return S.mode === 'seller' ? menuView() : go('list');
     if (a === 'seller') { S.seller = id; return render(); }
     if (a === 'cat') { S.cat = b.dataset.k; return render(); }
     if (a === 'open') return go('product', id);
     if (a === 'thumb') { const t = $('#shTrack'); return t.scrollTo({ left: t.clientWidth * +b.dataset.i, behavior: 'smooth' }); }
-    if (a === 'color') { S.color = b.dataset.n; $$('.sh-color').forEach(x => x.classList.toggle('on', x === b)); $('#shColName').textContent = S.color; return; }
-    if (a === 'size') { S.size = b.dataset.s; $$('.sh-size').forEach(x => x.classList.toggle('on', x === b)); return; }
+    if (a === 'color') { S.color = b.dataset.n; $$('.sh-color').forEach(x => x.classList.toggle('on', x === b)); $('#shColName').textContent = S.color; adEvent({ kind: 'shop_pick', pid: S.pid, color: S.color, size: S.size }); return; }
+    if (a === 'size') { S.size = b.dataset.s; $$('.sh-size').forEach(x => x.classList.toggle('on', x === b)); adEvent({ kind: 'shop_pick', pid: S.pid, color: S.color, size: S.size }); return; }
     if (a === 'promoModal') return promoModal();
     if (a === 'promoOff') { S.promo = null; savePromo(); return render(); }
     if (a === 'promoApply') {

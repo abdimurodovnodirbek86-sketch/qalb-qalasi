@@ -244,7 +244,14 @@
   }
   /* ---------- 💬 20 xil gap: takrorlanmaydi (aralashtirilgan "xalta"), har 9 soniyada va har bosilganda ---------- */
   const outfitOf = () => (P.d && P.d.outfit) || {};
+  const AD = () => (window.__adapt && window.__adapt.data) || null;        // 🧠 xarakter pasporti (userDNA)
   const PHRASES = [
+    { id: 'dna_style', t: () => `👗 Siz yoqtirgan${AD().suggestion.size ? ' ' + AD().suggestion.size + ' o‘lchamda' : ''} yangi libos bor: «${AD().suggestion.name}»! Ko'ramizmi?`, ok: () => !!(AD() && AD().suggestion), act: () => { const s = AD().suggestion; window.shopOpen && window.shopOpen('', s.pid); } },
+    { id: 'dna_comp', t: () => `🏆 1-o'ringa atigi ${AD().top.power - (meData.power || 0)} ball qoldi! Baraka va o'yinlar bilan quvib yetamizmi?`, ok: () => !!(AD() && AD().type === 'COMPETITOR' && AD().top && !AD().top.mine && AD().top.power > (meData.power || 0)), act: 'baraka' },
+    { id: 'dna_comp1', t: () => `👑 Hozir 1-o'rindasan! Uni saqlab qolamiz — bugun yana bitta o'yin?`, ok: () => !!(AD() && AD().type === 'COMPETITOR' && AD().top && AD().top.mine), act: 'rank' },
+    { id: 'dna_rom1', t: () => `🌙 Har kechaning o'z sirdoshi bo'ladi... Bugun kimgadir iliq bir so'z yozsang-chi? 💌`, ok: () => !!(AD() && AD().type === 'ROMANTIC'), act: 'rank' },
+    { id: 'dna_rom2', t: () => `✨ Yulduzlar ham ba'zan jim turadi — qalbingdagini maktubga tushir, kimdir uni kutayotgandir 💌`, ok: () => !!(AD() && AD().type === 'ROMANTIC'), act: 'rank' },
+    { id: 'dna_fash', t: () => `🧵 Didingni bilaman — do'kondagi yangi liboslarni birga ko'rib chiqamizmi?`, ok: () => !!(AD() && AD().type === 'FASHIONISTA' && !AD().suggestion), act: 'shop' },
     { id: 'rank1', t: () => `👑 Sen hozir reytingda 1-o'rindasan! Uni saqlab qolamizmi?`, ok: () => cur && cur.rank === 1, act: 'rank' },
     { id: 'rank', t: () => `🏆 Hozir reytingda ${cur.rank}-o'rindasan. Do'stlaringni taklif qilsak, yuqoriga chiqamiz!`, ok: () => cur && cur.rank > 1, act: 'share' },
     { id: 'letters', t: () => `💌 Archangda ${cur.lt.length} ta maktub bor! Ochib ko'ramizmi?`, ok: () => cur && cur.lt && cur.lt.length > 0 },
@@ -281,6 +288,7 @@
   }
   function doAct(a) {
     try {
+      if (typeof a === 'function') return a();
       if (a === 'baraka') openBaraka(); else if (a === 'shop') window.shopOpen && window.shopOpen(); else if (a === 'feed') feedModal(); else if (a === 'dress') dressModal();
       else if (a === 'share') { const b = $('#btnShareFriends'); b && b.click(); } else if (a === 'rank') rankView(); else if (a === 'quests') { const b = $('#btnQuests'); b && b.click(); }
     } catch (e) {}

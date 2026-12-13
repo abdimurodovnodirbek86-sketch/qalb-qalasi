@@ -1,0 +1,22 @@
+/* ===== 🧠 Adaptiv AI: Qalb Pasporti oynasi va do'kondagi maslahat bannerlari ===== */
+.ad-modal{position:fixed;inset:0;z-index:90;background:rgba(8,6,28,.72);display:flex;align-items:flex-end;justify-content:center}
+.ad-sheet{width:100%;max-width:520px;max-height:94vh;overflow-y:auto;background:linear-gradient(180deg,#232a62,#171b44);color:#fff;border-radius:26px 26px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box;animation:adUp .25s ease}
+@keyframes adUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.ad-sheet h3{margin:2px 0 4px;font-size:20px;font-weight:800}
+.ad-sheet p{margin:0 0 12px;color:#c4bfe6;font-size:13px;line-height:1.45}
+.ad-prev{width:min(100%,300px);aspect-ratio:1080/1920;margin:0 auto 12px;border-radius:22px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.5)}
+.ad-canvas{width:100%;height:100%;display:block}
+.ad-b{display:block;width:100%;margin-top:8px;padding:14px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#fff;font:inherit;font-weight:700;font-size:14px}
+.ad-b.main{background:linear-gradient(135deg,#ff8fb1,#ffb86b);color:#3a1c00;border-color:transparent}
+.ad-b[disabled]{opacity:.6}
+
+/* do'kon: ikkilanish bannerlari va "Siz uchun" kartochkasi (yorug' uslub) */
+.sh-nudge{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:40;display:flex;gap:11px;align-items:center;padding:12px 13px;border-radius:20px;background:#fff;border:1px solid #F1E4E6;box-shadow:0 12px 34px rgba(197,137,142,.38);color:#3B2A30;animation:adUp .3s ease}
+.sh-nudge .ic{flex:none;font-size:30px}
+.sh-nudge .tx{flex:1;min-width:0;font-size:13px;font-weight:700;line-height:1.35;text-align:left}
+.sh-nudge .go{flex:none;border:0;border-radius:14px;padding:10px 13px;background:linear-gradient(135deg,#E8A598,#C5898E);color:#fff;font:inherit;font-size:12.5px;font-weight:800;white-space:nowrap}
+.sh-nudge .x{flex:none;border:0;background:none;color:#8E7B80;font-size:18px;padding:0 2px}
+.sh-foryou{display:flex;gap:12px;align-items:center;width:100%;border:1px solid #EAD6A4;border-radius:18px;padding:12px 14px;margin:0 0 12px;background:linear-gradient(135deg,#FFF6E4,#FDE8E4);font:inherit;text-align:left;color:#7A5A1E}
+.sh-foryou .ic{font-size:28px;flex:none}
+.sh-foryou b{display:block;font-size:13.5px;color:#8A6420}
+.sh-foryou span{display:block;font-size:12.5px;color:#A58655;margin-top:2px}

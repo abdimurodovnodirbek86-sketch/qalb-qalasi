@@ -27,7 +27,7 @@
       };
     });
   } catch (e) { console.error('archive wrapper', e); }
-  window.__arch = { shopView: pid => api('/api/archive/event', 'POST', { kind: 'shop_view', pid }), cinema: title => api('/api/archive/event', 'POST', { kind: 'cinema', title }) };
+  window.__arch = { event: b => api('/api/archive/event', 'POST', b), shopView: pid => api('/api/archive/event', 'POST', { kind: 'shop_view', pid }), cinema: title => api('/api/archive/event', 'POST', { kind: 'cinema', title }) };
 
   /* ---------- oyna ---------- */
   let modalEl = null;
@@ -81,6 +81,8 @@
       a.disabled = false; a.textContent = t;
       return toast(r.ok ? '📄 Arxiv Telegram chatingizga yuborildi' : (r.error || 'Yuborilmadi'), !r.ok);
     }
+    const ph = e.target.closest('#admPhonesCsv'); if (ph) { ph.disabled = true; const r = await api('/api/phone/export'); ph.disabled = false; return toast(r.ok ? `📥 ${r.count} ta raqam CSV bo‘lib Telegram chatingizga yuborildi` : (r.error || 'Xato'), true); }
+    const wk = e.target.closest('#admWeekly'); if (wk) { wk.disabled = true; const r = await api('/api/adapt/weekly-now', 'POST', {}); wk.disabled = false; return toast(r.ok ? '📊 Haftalik hisobot Telegram chatingizga yuborildi' : (r.error || 'Xato'), true); }
     const c = e.target.closest('#admChanCheck'); if (c) return channelCheck(c);
     const bk = e.target.closest('#admBackupNow'); if (bk) return backupNow(bk);
   }, true);
@@ -90,8 +92,8 @@
     if (!window.__admin || !document.querySelector('#screen-admin.active') || document.getElementById('admChanCheck')) return;
     const ref = document.getElementById('admPetPng') || document.getElementById('admShop') || document.getElementById('admBroadcast'); if (!ref) return;
     const mk = (id, txt) => { const b = document.createElement('button'); b.id = id; b.className = 'btn gold'; b.textContent = txt; return b; };
-    const b1 = mk('admChanCheck', '🔍 Kanal ulanishini tekshirish'), b2 = mk('admBackupNow', '💾 Hozir Baza Backup Olish');
-    ref.parentNode.insertBefore(b2, ref.nextSibling); ref.parentNode.insertBefore(b1, ref.nextSibling);
+    const b1 = mk('admChanCheck', '🔍 Kanal ulanishini tekshirish'), b2 = mk('admBackupNow', '💾 Hozir Baza Backup Olish'), b3 = mk('admPhonesCsv', '📥 Telefon raqamlar (CSV)'), b4 = mk('admWeekly', '📊 Haftalik hisobotni hozir olish');
+    [b4, b3, b2, b1].forEach(b => ref.parentNode.insertBefore(b, ref.nextSibling));
     addArchBtns();
   }, 1000);
 })();

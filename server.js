@@ -76,6 +76,9 @@ bot.start(async ctx => {
   } else if (pl === 'grp_shop') {
     q = '?tab=shop';
     text = "🛍 <b>Do'kon</b> sizni kutmoqda! Yangi kolleksiya va chegirmalar 👇";
+  } else if (/^p_[A-Za-z0-9_-]{6,40}$/.test(pl)) {
+    q = '?tab=shop&pid=' + pl.slice(2);
+    text = "👗 <b>Dugonangiz sizdan fikr so'rayapti!</b>\nLibosni ko'rib, sizga yarashishini ayting 👇";
   } else if (pl === 'grp_game') {
     text = "🎄 <b>Qalb Archasi</b>ga xush kelibsiz! Kirib, o'z archangizni va maktublaringizni ko'ring 👇";
   } else if (pl.startsWith('deal_')) {
@@ -165,6 +168,8 @@ app.get('/pet.png', file('pet.png'));
 app.get('/pet3d.js', file('pet3d.js'));
 app.get('/archive.js', file('archive.js'));
 app.get('/archive.css', file('archive.css'));
+app.get('/adapt.js', file('adapt.js'));
+app.get('/adapt.css', file('adapt.css'));
 app.get('/config.json', (req, res) => res.json({ bot: BOT_USER, db: DB }));
 
 app.post('/api/notify', async (req, res) => {
@@ -1173,6 +1178,11 @@ shopHolder.shop = require('./server-shop')({ app, express, db, needAuth, adminOn
 require('./server-pet')({ app, db, needAuth, wrap, cleanId, esc, bot, openBtn, uidOf, limited, staff: staffApi });
 archive.routes({ needAuth, wrap, uidOf });   // my_chat_member (kanal ruxsatlari) guruh modulidan OLDIN ro'yxatdan o'tadi
 archive.start();
+/* ===== Adaptiv AI: xarakter tahlili · taxmin · Qalb Pasporti · telefon · haftalik hisobot ===== */
+const adapt = require('./server-adapt')({ app, express, db, dbq, bot, Markup, esc, market, archive, ADMIN_ID, APP_URL });
+archive.setHooks(adapt.hooks);
+adapt.routes({ needAuth, wrap, uidOf, limited });
+adapt.start();
 groupApi = require('./server-group')({ bot, db, esc, openBtn, Markup, getBotUser: () => BOT_USER, ADMIN_ID, market });
 
 app.get('/health', (req, res) => res.send('ok'));
