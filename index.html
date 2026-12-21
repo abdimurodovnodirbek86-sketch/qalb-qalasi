@@ -552,6 +552,8 @@
   <section id="screen-menu" class="screen">
     <h2 class="sec-title" data-i18n="menu.title">☰ Menyu</h2>
     <div class="menu-grid">
+      <button onclick="document.querySelector('#nav [data-go=rank]').click()"><i>👑</i><span>Reyting</span></button>
+      <button onclick="document.querySelector('#nav [data-go=chats]').click()"><i>💬</i><span>Chat</span></button>
       <button data-open="letters"><i>💌</i><span data-i18n="menu.letters">Maktublar</span></button>
       <button data-open="passport"><i>🪪</i><span data-i18n="menu.passport">Qalb Pasporti</span></button>
       <button data-open="cats"><i>📝</i><span data-i18n="menu.cats">Test turlari</span></button>
@@ -587,11 +589,13 @@
 <!-- ============ PASTKI NAVIGATSIYA ============ -->
 <nav class="nav" id="nav">
   <button data-go="home" class="on"><span class="ni">🎄</span><span data-i18n="nav.home">Archam</span></button>
-  <button data-go="rank"><span class="ni">👑</span><span data-i18n="nav.rank">Reyting</span></button>
+  <button data-go="shop"><span class="ni">👗</span><span>Do'kon</span></button>
+  <button id="navCinema"><span class="ni">🍿</span><span>Kinoteatr</span></button>
   <button data-go="games"><span class="ni">🎮</span><span data-i18n="nav.games">O'yinlar</span></button>
-  <button data-go="shop"><span class="ni">🛍</span><span>Do'kon</span></button>
-  <button data-go="chats"><span class="ni">💬</span><span data-i18n="nav.chat">Chat</span><i class="nbadge" hidden></i></button>
   <button data-go="menu"><span class="ni">☰</span><span data-i18n="nav.menu">Menyu</span></button>
+  <!-- Reyting va Chat Menyuga ko'chdi; app.js xato bermasligi uchun yashirin holda qoladi -->
+  <button data-go="rank" hidden></button>
+  <button data-go="chats" hidden><i class="nbadge" hidden></i></button>
 </nav>
 
 <!-- ============ MODAL OYNALAR ============ -->

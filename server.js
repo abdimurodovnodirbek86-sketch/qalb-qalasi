@@ -82,6 +82,10 @@ bot.start(async ctx => {
   } else if (/^w_[a-f0-9]{6,16}$/.test(pl)) {
     q = '?tab=cinema&room=' + pl.slice(2);
     text = "🍿 <b>Sizni birga kino ko'rishga taklif qilishdi!</b>\nQalb Kinoteatrida bir xonada ko'rasiz 👇";
+  } else if (/^k_c\d+(_\d+)?$/.test(pl)) {
+    const mm = pl.match(/^k_(c\d+)(?:_(\d+))?$/);
+    if (await cinema.sendCard(ctx, mm[1], mm[2])) return;
+    q = '?tab=cinema&m=' + mm[1]; text = "🍿 <b>Qalb Kinoteatri</b> sizni kutmoqda 👇";
   } else if (pl === 'grp_game') {
     text = "🎄 <b>Qalb Archasi</b>ga xush kelibsiz! Kirib, o'z archangizni va maktublaringizni ko'ring 👇";
   } else if (pl.startsWith('deal_')) {

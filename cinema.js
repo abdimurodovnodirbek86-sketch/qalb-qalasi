@@ -16,18 +16,24 @@
     if (document.getElementById('screen-cinema')) return;
     const home = document.getElementById('screen-home'); if (!home) return;
     const s = document.createElement('section'); s.id = 'screen-cinema'; s.className = 'screen'; s.innerHTML = '<div id="cinemaRoot" class="ck-wrap"></div>';
-    home.parentNode.appendChild(s); if (typeof NAV_OF === 'object') NAV_OF.cinema = 'menu';
+    home.parentNode.appendChild(s); if (typeof NAV_OF === 'object') NAV_OF.cinema = 'cinema';
   }
   const _show = show;
   show = function (n) {
     const was = document.body.classList.contains('cinema-on'); document.body.classList.toggle('cinema-on', n === 'cinema');
     if (was && n !== 'cinema') stopHall();
-    const r = _show(n); if (n === 'menu') mkMenu(); return r;
+    const r = _show(n); if (n === 'menu') mkMenu();
+    const nb = document.getElementById('navCinema');
+    if (nb) { if (n === 'cinema') { document.querySelectorAll('#nav button.on').forEach(x => x.classList.remove('on')); nb.classList.add('on'); } else nb.classList.remove('on'); }
+    return r;
   };
-  function mkMenu() {
-    const ref = document.getElementById('menuStaff') || document.getElementById('menuHelp'); if (!ref || document.getElementById('menuCinema')) return;
-    const b = document.createElement('button'); b.id = 'menuCinema'; b.innerHTML = '<i>🍿</i><span>Kinoteatr</span>'; b.onclick = () => openCinema(); ref.parentNode.insertBefore(b, ref.nextSibling);
+  function mkMenu() {            // Menyudagi takroriy tugmalarni (masalan 2-chi "Qalb Pasporti") olib tashlaydi
+    const g = document.querySelector('#screen-menu .menu-grid'); if (!g) return;
+    const seen = new Set();
+    [...g.children].forEach(b => { const t = (b.textContent || '').replace(/\s+/g, ' ').trim(); if (!t) return; if (seen.has(t)) b.remove(); else seen.add(t); });
   }
+  const navC = document.getElementById('navCinema'); if (navC) navC.addEventListener('click', () => openCinema());
+  setTimeout(mkMenu, 600);
 
   /* ===================== bosh sahifa: seriallar ===================== */
   async function openCinema(opts) {
@@ -40,19 +46,22 @@
   function renderHome() {
     C.view = 'home'; const L = C.list;
     root().innerHTML = `<div class="ck-lights"></div>
-      <div class="ck-head"><div><h2 class="ck-title">🍿 Qalb Kinoteatri</h2><div class="ck-sub">1–2 daqiqalik vertikal seriallar</div></div><div class="ck-chip">⭐ ${L.stars}</div></div>
-      ${L.series.length ? `<div class="ck-grid">${L.series.map(s => `<div class="ck-card" data-k="series" data-s="${esc(s.slug)}">
-        <img loading="lazy" src="/api/cinema/poster/${esc(s.poster)}" alt="" onerror="this.style.display='none'">
+      <div class="ck-head"><div><h2 class="ck-title">🍿 Qalb Kinoteatri</h2><div class="ck-sub">Vertikal seriallar katalogi</div></div><div class="ck-chip">⭐ ${L.stars}</div></div>
+      ${L.series.length ? `<div class="ck-grid">${L.series.map(s => `<div class="ck-card lux" data-k="series" data-s="${esc(s.slug)}">
+        <img loading="lazy" src="${esc(s.cover)}" alt="" onerror="this.style.display='none'">
         <div class="ck-shade"></div><div class="ck-views">👁 ${fmtViews(s.views)}</div>${s.eps.some(e => e.locked) ? '<div class="ck-lock">🔒</div>' : ''}
-        <div class="ck-cap"><b>${esc(s.title)}</b><span>${s.eps.length} qism</span></div></div>`).join('')}</div>` : '<div class="ck-empty">Tez orada yangi seriallar qo‘shiladi 🎬</div>'}
+        <div class="ck-cap"><b>${esc(s.title)}</b><span>Jami: ${s.eps.length} qism</span></div></div>`).join('')}</div>` : '<div class="ck-empty">Tez orada yangi seriallar qo‘shiladi 🎬</div>'}
       <div class="ck-note">1-qism hammaga bepul. Keyingi qismlar: ${L.cost} ⭐ yoki 1 ta do‘st taklif qilish.</div>`;
   }
   function renderSeries(slug) {
     const s = C.list.series.find(x => x.slug === slug); if (!s) return renderHome(); C.view = 'series'; C.slug = slug;
-    root().innerHTML = `<div class="ck-lights"></div><button class="ck-back" data-k="home">← Seriallar</button>
-      <div class="ck-hero"><div class="ck-card small"><img src="/api/cinema/poster/${esc(s.poster)}" alt="" onerror="this.style.display='none'"><div class="ck-shade"></div></div>
-        <div class="ck-hinfo"><h2 class="ck-title" style="font-size:22px">${esc(s.title)}</h2><div class="ck-sub">${s.eps.length} qism · 👁 ${fmtViews(s.views)}</div>${s.desc ? `<p class="ck-desc">${esc(s.desc)}</p>` : ''}</div></div>
-      <div class="ck-eps">${s.eps.map(e => `<button class="ck-ep${e.locked ? ' lk' : ''}" data-k="play" data-m="${esc(e.id)}"><b>${e.ep}-qism</b><span>${e.locked ? '🔒' : '▶️'} ${e.dur ? Math.floor(e.dur / 60) + ':' + String(e.dur % 60).padStart(2, '0') : ''}</span></button>`).join('')}</div>`;
+    const fm = e => e.dur ? Math.floor(e.dur / 60) + ':' + String(e.dur % 60).padStart(2, '0') : '';
+    root().innerHTML = `<div class="ck-lights"></div><button class="ck-back" data-k="home">← Seriallar katalogi</button>
+      <div class="ck-hero"><div class="ck-card small lux"><img src="${esc(s.cover)}" alt="" onerror="this.style.display='none'"><div class="ck-shade"></div></div>
+        <div class="ck-hinfo"><h2 class="ck-title" style="font-size:22px">${esc(s.title)}</h2><div class="ck-sub">Jami: ${s.eps.length} qism · 👁 ${fmtViews(s.views)}</div>${s.desc ? `<p class="ck-desc">${esc(s.desc)}</p>` : ''}
+          <button class="ck-btn party ck-mini" data-k="share" data-m="${esc(s.eps[0].id)}" data-t="${esc(s.title)}">📤 Do‘stga ulashish</button></div></div>
+      <div class="ck-eptitle">Qismlar</div>
+      <div class="ck-eps">${s.eps.map(e => `<button class="ck-ep${e.locked ? ' lk' : ''}" data-k="play" data-m="${esc(e.id)}"><b>${e.ep}-qism</b><span>${e.locked ? '🔒' : '▶️'} ${fm(e)}</span></button>`).join('')}</div>`;
   }
 
   /* ===================== viral qulf ===================== */
@@ -195,6 +204,7 @@
     if (k === 'send') return sendChat();
     if (k === 'react') return sendReact(b.dataset.e);
     if (k === 'party') return party();
+    if (k === 'share') { const bot = await botName(); return openShare(`https://t.me/${bot}?start=k_${b.dataset.m}_${me.id}`, `💔 «${b.dataset.t}» — juda qiziq serial! Kir, birga ko‘ramiz 🍿`); }
     if (k === 'tapplay') { const v = document.getElementById('ckVideo'); if (v) v.play().catch(() => {}); document.getElementById('ckTap').hidden = true; return; }
     if (k === 'sendbot') { b.disabled = true; const r = await api('/api/cinema/sendbot', 'POST', { m: C.cur.mid }); b.disabled = false; return r.ok ? toast('📩 Video bot chatiga yuborildi. Telegram’ga o‘tib ko‘ring', true) : (r.locked ? lockModal({ title: C.cur.title, ep: C.cur.ep, cost: 30 }, C.cur.mid) : toast(r.error || 'Yuborilmadi', true)); }
   });

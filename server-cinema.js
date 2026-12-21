@@ -1,5 +1,5 @@
 /* ===== 🍿 QALB KINOTEATRI — server moduli =====
-   Yopiq kanal (LOG_CHANNEL_ID) ga video tashlab, caption'ga  #kino Serial nomi | 1-qism  deb yozing → bot avtomatik Kinoteatrga qo'shadi.
+   Yopiq kino kanali (CINEMA_CHANNEL_ID) ga video tashlab, caption'ga  #kino Serial nomi | 1-qism  deb yozing → bot avtomatik Kinoteatrga qo'shadi.
    Firebase (serverga ochiq xolos; rules.json o'zgarmaydi):
      cinema/{movieId}         = { title, slug, episode, fileId, fileSize, messageId, chatId, views, createdAt, duration, w, h, thumbId, desc, mode:'stream'|'chat', tgLink, pushed }
      cinemaSeen/{uid}/{mid}   = ko'rilgan (ko'rishlar sonini bir foydalanuvchi uchun bir marta oshiradi)
@@ -11,7 +11,8 @@ module.exports = function mountCinema(ctx) {
   const crypto = require('crypto');
   const TOKEN = ctx.token || process.env.BOT_TOKEN || '';
   const OWNER = String(ctx.ADMIN_ID || process.env.ADMIN_ID || '8613725938');
-  const CH = () => String(process.env.LOG_CHANNEL_ID || '').trim();
+  const CH = () => String(process.env.CINEMA_CHANNEL_ID || '').trim();        // faqat #kino videolar kanali
+  const OFFICIAL = () => String(process.env.OFFICIAL_CHANNEL_ID || '').trim();  // rasmiy ommaviy kanal (e'lonlar)
   const LIMIT = 19.5 * 1048576, COST = 30, REACTS = ['❤️', '😭', '😱', '🔥'];
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const cleanId = v => String(v || '').replace(/[^\w-]/g, '').slice(0, 60);
@@ -37,6 +38,31 @@ module.exports = function mountCinema(ctx) {
   let mCache = { t: 0, v: {} };
   async function movies(fresh) { if (!fresh && Date.now() - mCache.t < 20000) return mCache.v; const v = okObj(await db('GET', 'cinema')) || {}; mCache = { t: Date.now(), v }; return v; }
 
+  /* ===== muqova (cover) + chiroyli rasmli kartochka ===== */
+  const covers = new Map();
+  let botUser = '';
+  async function botU() { if (!botUser) { try { botUser = (await bot.telegram.getMe()).username; } catch (e) {} } return botUser; }
+  async function coverFileId(slug) {
+    const c = await db('GET', 'cinemaCovers/' + slug);                 // 1) #poster rasmi
+    if (typeof c === 'string' && c) return c;
+    const M = await movies();                                          // 2) 1-qismning video thumbnail'i
+    const f = Object.values(M).filter(x => x && x.slug === slug && x.thumbId).sort((a, b) => a.episode - b.episode)[0];
+    return f ? f.thumbId : '';
+  }
+  const cardText = m => `💔 <b>${esc(m.title)} — ${m.episode}-qism chiqdi!</b>\n\n` + (m.episode > 1 ? 'Eng qiziq joyida to‘xtagan edi, davomini ko‘ring 👀👇' : 'Yangi serial! 1-qism hammaga bepul 🍿👇');
+  async function sendRich(chatId, m, cover, extra) {
+    const o = { parse_mode: 'HTML', ...extra };
+    if (cover) { try { return await bot.telegram.sendPhoto(chatId, cover, { caption: cardText(m), ...o }); } catch (e) { if (e.response && e.response.error_code === 403) throw e; } }
+    return bot.telegram.sendMessage(chatId, cardText(m), o);
+  }
+  async function sendCard(ctx, id, ref) {                              // do'st start=k_... havolasini ochganda
+    try {
+      id = cleanId(id); const m = okObj(await db('GET', 'cinema/' + id)); if (!m) return false;
+      await sendRich(ctx.chat.id, m, await coverFileId(m.slug), openBtn('🍿 Hoziroq ko‘rish', '?' + (ref ? 'ref=' + cleanId(ref) + '&' : '') + 'tab=cinema&m=' + id));
+      return true;
+    } catch (e) { return false; }
+  }
+
   async function ingest(m, v, P, edited) {
     const id = 'c' + m.message_id, old = okObj(await db('GET', 'cinema/' + id)) || null, size = v.file_size || 0;
     const chatIdAbs = String(m.chat.id).replace(/^-100/, '');
@@ -55,10 +81,12 @@ module.exports = function mountCinema(ctx) {
     const m = okObj(await db('GET', 'cinema/' + id)); if (!m) return { ok: false, error: 'Kino topilmadi' };
     if (m.pushed) return { ok: false, error: 'Bu kino uchun xabar allaqachon yuborilgan' };
     await db('PATCH', 'cinema/' + id, { pushed: true });                              // ikki marta bosilsa ham ikki marta ketmaydi
+    const cover = await coverFileId(m.slug), off = OFFICIAL(), bu = await botU();
+    if (off && bu) sendRich(off, m, cover, Markup.inlineKeyboard([[Markup.button.url('🍿 Kinoteatrda ko‘rish', `https://t.me/${bu}?start=k_${id}`)]])).catch(e => console.error('official kanal:', e.message));
     const r = await fetch(`${ctx.getDB()}/users.json?shallow=true${ctx.AUTHQ2}`).then(x => x.json()).catch(() => ({}));
     const banned = okObj(await db('GET', 'banned')) || {}, ids = Object.keys(r || {}).filter(u => /^\d+$/.test(u) && !banned[u]);
     let ok = 0, fail = 0;
-    for (const u of ids) { try { await bot.telegram.sendMessage(u, `🍿 <b>Qalb Kinoteatrida yangi kino!</b>\n\n🎬 ${esc(m.title)} · ${m.episode}-qism\nHoziroq ko‘ring 👇`, { parse_mode: 'HTML', ...openBtn('🍿 Kinoteatrni ochish', '?tab=cinema&m=' + id) }); ok++; } catch (e) { fail++; } await sleep(45); }
+    for (const u of ids) { try { await sendRich(u, m, cover, openBtn('🍿 Davomini ko‘rish', '?tab=cinema&m=' + id)); ok++; } catch (e) { fail++; } await sleep(45); }
     return { ok: true, sent: ok, failed: fail };
   }
 
@@ -109,6 +137,12 @@ module.exports = function mountCinema(ctx) {
       try {
         const m = edited ? c.update.edited_channel_post : c.update.channel_post;
         if (!m || !CH() || String(m.chat.id) !== CH()) return next();
+        if (m.photo && m.photo.length && /#poster\b/i.test(m.caption || '')) {          // rasm + "#poster Serial nomi"
+          const t = String(m.caption).replace(/#poster\b/gi, '').replace(/[“”"«»]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+          if (t) { await db('PUT', 'cinemaCovers/' + slugOf(t), m.photo[m.photo.length - 1].file_id); covers.clear(); mCache.t = 0;
+            bot.telegram.sendMessage(OWNER, `🖼 «${esc(t)}» muqovasi saqlandi ✅`, { parse_mode: 'HTML' }).catch(() => {}); }
+          return next();
+        }
         const v = m.video || (m.document && /^video\//.test(m.document.mime_type || '') ? m.document : null); if (!v) return next();
         const P = parseCaption(m.caption); if (!P) return next();
         await ingest(m, v, P, edited);
@@ -124,13 +158,25 @@ module.exports = function mountCinema(ctx) {
     });
     bot.action(/^kskip:(.+)$/, async c => { if (String(c.from.id) !== OWNER) return c.answerCbQuery('Ruxsat yo‘q'); await c.answerCbQuery('Bekor qilindi').catch(() => {}); await c.editMessageReplyMarkup({ inline_keyboard: [] }).catch(() => {}); });
 
+    app.get('/api/cinema/cover/:slug', async (req, res) => {
+      try {
+        const slug = String(req.params.slug || '').slice(0, 50); if (!/^[\p{L}\p{N}_]+$/u.test(slug)) return res.status(404).end();
+        let c = covers.get(slug);
+        if (!c || Date.now() - c.t > 600e3) {
+          const fid = await coverFileId(slug); if (!fid) return res.status(404).end();
+          const r = await fetch(`https://api.telegram.org/file/bot${TOKEN}/${await filePath(fid)}`); if (!r.ok) return res.status(404).end();
+          c = { b: Buffer.from(await r.arrayBuffer()), t: Date.now() }; if (covers.size > 100) covers.delete(covers.keys().next().value); covers.set(slug, c);
+        }
+        res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=3600' }); res.send(c.b);
+      } catch (e) { res.status(404).end(); }
+    });
     // --- ro'yxat ---
     app.get('/api/cinema/list', needAuth, wrap(async (req, res) => {
       const M = await movies(true), uid = req.uid, [inv, un, u] = await Promise.all([invitedCount(uid), db('GET', 'cinemaUnlock/' + uid), db('GET', `users/${uid}`)]);
       const unl = okObj(un) || {}, owner = uid === OWNER, bySlug = {};
       Object.entries(M).forEach(([id, m]) => { if (!m || !m.title) return; const s = bySlug[m.slug] || (bySlug[m.slug] = { slug: m.slug, title: m.title, poster: '', eps: [], views: 0, desc: '', t: 0 });
         s.eps.push({ id, ep: m.episode, views: m.views || 0, dur: m.duration || 0, big: m.mode !== 'stream', locked: !(m.episode <= 1 || owner || inv >= 1 || unl[m.slug]) }); s.views += m.views || 0; s.t = Math.max(s.t, m.createdAt || 0); if (!s.desc && m.desc) s.desc = m.desc; });
-      const series = Object.values(bySlug).map(s => { s.eps.sort((a, b) => a.ep - b.ep); s.poster = s.eps[0].id; return s; }).sort((a, b) => b.t - a.t);
+      const series = Object.values(bySlug).map(s => { s.eps.sort((a, b) => a.ep - b.ep); s.poster = s.eps[0].id; s.cover = '/api/cinema/cover/' + encodeURIComponent(s.slug); return s; }).sort((a, b) => b.t - a.t);
       res.json({ ok: true, series, stars: (u && u.stars) || 0, invited: inv, owner, cost: COST });
     }));
     // --- ko'rishni boshlash ---
@@ -239,5 +285,5 @@ module.exports = function mountCinema(ctx) {
       res.json({ ok: true, st: Rm.st });
     }));
   }
-  return { routes, parseCaption, ingest, broadcast, _sig: sig };
+  return { routes, parseCaption, ingest, broadcast, sendCard, _sig: sig };
 };
