@@ -82,6 +82,8 @@ bot.start(async ctx => {
   } else if (/^w_[a-f0-9]{6,16}$/.test(pl)) {
     q = '?tab=cinema&room=' + pl.slice(2);
     text = "🍿 <b>Sizni birga kino ko'rishga taklif qilishdi!</b>\nQalb Kinoteatrida bir xonada ko'rasiz 👇";
+  } else if (/^mf_[A-Z0-9]{4,6}$/.test(pl)) {
+    q = '?tab=mafia&room=' + pl.slice(3); text = "🎭 <b>Sizni Mafiya o‘yiniga chaqirishdi!</b>\nStol tayyor — kiring va o‘ynang 👇";
   } else if (/^k_c\d+(_\d+)?$/.test(pl)) {
     const mm = pl.match(/^k_(c\d+)(?:_(\d+))?$/);
     if (await cinema.sendCard(ctx, mm[1], mm[2])) return;
@@ -101,6 +103,7 @@ bot.start(async ctx => {
   const shareLink = BOT_USER ? `https://t.me/${BOT_USER}?start=ref_${ctx.from.id}` : '';
   const kb = Markup.inlineKeyboard([
     [Markup.button.webApp(mainBtn, APP_URL + q)],
+    [Markup.button.webApp('🍿 Qalb Kinoteatri', withTab('cinema'))],
     [Markup.button.webApp('👗 Modalar Do‘koni', withTab('shop')), Markup.button.webApp(BTN_RANK, withTab('rating'))],
     [
       shareLink && Markup.button.url('📤 Do‘stlarga ulashish', 'https://t.me/share/url?url=' + encodeURIComponent(shareLink) + '&text=' + encodeURIComponent(SHARE_MSG)),
@@ -179,6 +182,9 @@ app.get('/adapt.js', file('adapt.js'));
 app.get('/adapt.css', file('adapt.css'));
 app.get('/cinema.js', file('cinema.js'));
 app.get('/cinema.css', file('cinema.css'));
+app.get('/mafia.js', file('mafia.js'));
+app.get('/mafia.css', file('mafia.css'));
+app.get('/mafia-engine.js', file('mafia-engine.js'));
 app.get('/config.json', (req, res) => res.json({ bot: BOT_USER, db: DB }));
 
 app.post('/api/notify', async (req, res) => {
@@ -1195,6 +1201,10 @@ adapt.start();
 /* ===== 🍿 Qalb Kinoteatri ===== */
 const cinema = require('./server-cinema')({ app, express, db, bot, esc, Markup, openBtn, archive, token: TOKEN, ADMIN_ID, getDB: () => DB, AUTHQ2 });
 cinema.routes({ needAuth, wrap, uidOf, limited });
+
+/* ===== 🎭 Qalb Mafiyasi ===== */
+const mafia = require('./server-mafia')({ app, db, bot, esc, Markup, openBtn, archive, getBotUser: () => BOT_USER });
+mafia.routes({ needAuth, wrap, limited });
 groupApi = require('./server-group')({ bot, db, esc, openBtn, Markup, getBotUser: () => BOT_USER, ADMIN_ID, market });
 
 app.get('/health', (req, res) => res.send('ok'));
