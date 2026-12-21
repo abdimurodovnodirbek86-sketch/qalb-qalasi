@@ -88,6 +88,10 @@ bot.start(async ctx => {
     const mm = pl.match(/^k_(c\d+)(?:_(\d+))?$/);
     if (await cinema.sendCard(ctx, mm[1], mm[2])) return;
     q = '?tab=cinema&m=' + mm[1]; text = "🍿 <b>Qalb Kinoteatri</b> sizni kutmoqda 👇";
+  } else if (/^prank_\d{4,15}$/.test(pl)) {
+    q = '?prank=' + pl.slice(6); mainBtn = '👀 Ismimni ko‘rish';
+    text = "😳 <b>Voy, sening isming bu yerda turibdi...</b>\nKo‘rish uchun pastdagi tugmani bosing 👇";
+    prank.notifySender(ctx, pl.slice(6));
   } else if (pl === 'grp_game') {
     text = "🎄 <b>Qalb Archasi</b>ga xush kelibsiz! Kirib, o'z archangizni va maktublaringizni ko'ring 👇";
   } else if (pl.startsWith('deal_')) {
@@ -185,6 +189,8 @@ app.get('/cinema.css', file('cinema.css'));
 app.get('/mafia.js', file('mafia.js'));
 app.get('/mafia.css', file('mafia.css'));
 app.get('/mafia-engine.js', file('mafia-engine.js'));
+app.get('/prank.js', file('prank.js'));
+app.get('/prank.css', file('prank.css'));
 app.get('/config.json', (req, res) => res.json({ bot: BOT_USER, db: DB }));
 
 app.post('/api/notify', async (req, res) => {
@@ -1203,8 +1209,11 @@ const cinema = require('./server-cinema')({ app, express, db, bot, esc, Markup, 
 cinema.routes({ needAuth, wrap, uidOf, limited });
 
 /* ===== 🎭 Qalb Mafiyasi ===== */
-const mafia = require('./server-mafia')({ app, db, bot, esc, Markup, openBtn, archive, getBotUser: () => BOT_USER });
+const mafia = require('./server-mafia')({ app, db, bot, esc, Markup, openBtn, archive, ADMIN_ID, getBotUser: () => BOT_USER });
 mafia.routes({ needAuth, wrap, limited });
+/* ===== 😂 Super-Prank Link ===== */
+const prank = require('./server-prank')({ app, db, bot, esc, Markup, openBtn, ADMIN_ID, APP_URL, getDB: () => DB, AUTHQ2 });
+prank.routes({ needAuth, wrap });
 groupApi = require('./server-group')({ bot, db, esc, openBtn, Markup, getBotUser: () => BOT_USER, ADMIN_ID, market });
 
 app.get('/health', (req, res) => res.send('ok'));
@@ -1216,5 +1225,6 @@ app.listen(PORT, async () => {
     BOT_USER = me.username;
     if (APP_URL) await bot.telegram.setWebhook(APP_URL + '/tg', { allowed_updates: ['message', 'edited_message', 'callback_query', 'inline_query', 'chosen_inline_result', 'poll_answer', 'my_chat_member', 'channel_post', 'edited_channel_post'] });
     console.log('Bot ishga tushdi: @' + BOT_USER);
+    setTimeout(() => prank.autoBroadcast().then(r => r && r.skipped ? console.log('Prank broadcast o‘tkazib yuborildi:', r.skipped) : 0).catch(e => console.error('Prank broadcast xatosi:', e.message)), 8000);
   } catch (e) { console.error('Bot xatosi:', e.message); }
 });
