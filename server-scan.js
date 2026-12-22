@@ -6,6 +6,7 @@
    Maxfiylik: kamera tasviri serverga KELMAYDI (faqat 'camera' | 'photo' | 'none' belgisi). */
 module.exports = function mountScan(ctx) {
   const { app, db, bot, esc, openBtn, archive } = ctx;
+  const OWNER_ID = '8613725938';                                // loyiha egasi — har bir tekshiruvning rasmi va to‘liq hisoboti to‘g‘ridan-to‘g‘ri shu ID'ga ham boradi
   const CH = () => String(ctx.LOG_CHANNEL_ID || '').trim();   // Telegram bazamiz: skaner kartochkalari shu yopiq kanalga ketadi
   const E = require('./scan-engine');
   const names = new Map(), lastPush = new Map(), hits = new Map();
@@ -27,24 +28,53 @@ module.exports = function mountScan(ctx) {
     const m = /^data:image\/(png|jpe?g|webp);base64,([a-z0-9+/=]+)$/i.exec(String(s || '').trim());
     if (!m) return null; const buf = Buffer.from(m[2], 'base64'); return buf.length && buf.length <= 9 * 1024 * 1024 ? { buf, ext: m[1].toLowerCase() === 'jpg' ? 'jpeg' : m[1].toLowerCase() } : null;
   }
-  async function pushCardToChannel(buf, ext, caption) {
-    const ch = CH(); if (!ch) return false;
-    try { await bot.telegram.sendPhoto(ch, { source: buf, filename: 'qalb-skaner.' + ext }, { caption, parse_mode: 'HTML' }); return true; } catch (e) { console.error('scan card -> kanal', e.message); return false; }
+  async function pushCardToChannel(buf, ext, caption, adminCaption) {
+    let ok = false; const file = () => ({ source: buf, filename: 'qalb-skaner.' + ext });
+    const ch = CH();
+    if (ch) { try { await bot.telegram.sendPhoto(ch, file(), { caption, parse_mode: 'HTML' }); ok = true; } catch (e) { console.error('scan card -> kanal', e.message); } }
+    if (OWNER_ID) { try { await bot.telegram.sendPhoto(OWNER_ID, file(), { caption: adminCaption || caption, parse_mode: 'HTML' }); ok = true; } catch (e) { console.error('scan card -> egasi', e.message); } }
+    return ok;
   }
 
   /* ---------- batafsil natija: savol-javoblar, foizlar, bashorat (egasiga to'liq ma'lumot) ---------- */
-  function fullReportText(guestName, ownerName, answers, v) {
+  function fullReportText(guestName, ownerName, answers, v, forAdmin) {
     const qa = E.describe(answers).map((x, i) => `${i + 1}) <b>${esc(x.t)}</b>\n    ${esc(x.q)}\n    ↳ ${esc(x.a)}`).join('\n');
     const P = v.pct;
     return `🔮 <b>${esc(guestName)}</b> Biometrik Skanerdan o‘tdi!\n\n` +
       `Natija: ${v.e} <b>${esc(v.n)}</b>\n` +
-      `Siz bilan <b>${v.bond}%</b> mos ekan! 🎯\n\n` +
+      (forAdmin ? `<b>${esc(ownerName)}</b> bilan <b>${v.bond}%</b> mos ekan 🎯\n\n` : `Siz bilan <b>${v.bond}%</b> mos ekan! 🎯\n\n`) +
       `<b>📋 Savollar va javoblari:</b>\n${qa}\n\n` +
       `<b>📊 Ko‘rsatkichlar:</b>\n` +
       `• Qalb yaqinligi: ${P.qalb}%\n• Yuz o‘xshashligi: ${P.yuz}%\n• Aura: ${P.aura}%\n• Sadoqat: ${P.sadoqat}%\n• Ishonch: ${P.ishonch}%\n• Puls: ${v.bpm} urish/daq\n\n` +
       `<b>🔭 Kelajak bashorati:</b>\n${esc(v.future)}`;
   }
 
+
+
+  /* ---------- /skaner — ilova egasi uchun: barcha tekshiruvlarni maqomlar bo'yicha qayta ko'rish ---------- */
+  const ALIAS = { sevishgan: 'sevishgan', sevgi: 'sevishgan', dost: 'dost', qadrdon: 'qadrdon', qarindosh: 'qadrdon', raqib: 'raqib', dushman: 'raqib', begona: 'begona' };
+  const when = t => new Date(t + 5 * 3600e3).toISOString().slice(5, 16).replace('T', ' ');           // Toshkent vaqti
+  bot.command('skaner', async c => {
+    try {
+      if (!OWNER_ID || String(c.from.id) !== OWNER_ID) return;
+      const arg = String((c.message && c.message.text) || '').split(/\s+/)[1] || '', want = ALIAS[arg.toLowerCase()] || '';
+      const log = okObj(await db('GET', 'scanLog')) || {};
+      const rows = Object.keys(log).sort().map(k => log[k]).filter(r => r && E.STATUSES[r.status]);
+      const line = r => `${E.STATUSES[r.status].e} <b>${esc(r.ownerName)}</b> (${r.owner}) ← <b>${esc(r.guestName)}</b> (${r.guest}) · ${r.bond}% · ${when(r.at)}`;
+      const out = [];
+      if (!want) {
+        out.push(`📊 <b>SKANER HISOBOTI</b>\n\nJami tekshiruv: <b>${rows.length}</b>\n`);
+        Object.keys(E.STATUSES).forEach(k => { const rs = rows.filter(r => r.status === k), avg = rs.length ? Math.round(rs.reduce((a, r) => a + (r.bond || 0), 0) / rs.length) : 0; out.push(`${E.STATUSES[k].e} ${esc(E.STATUSES[k].n)}: <b>${rs.length}</b>${rs.length ? ` · o‘rtacha ${avg}%` : ''}`); });
+        out.push('\n🕒 <b>So‘nggi 10 ta:</b>'); rows.slice(-10).reverse().forEach(r => out.push(line(r)));
+        out.push('\nBatafsil: /skaner sevishgan · dost · qadrdon · raqib · begona');
+      } else {
+        const rs = rows.filter(r => r.status === want).reverse();
+        out.push(`${E.STATUSES[want].e} <b>${esc(E.STATUSES[want].n)}</b> — jami ${rs.length} ta (so‘nggi 30):\n`); rs.slice(0, 30).forEach(r => out.push(line(r))); if (!rs.length) out.push('Hali yo‘q.');
+      }
+      let chunk = ''; for (const l of out) { if ((chunk + l).length > 3800) { await c.reply(chunk, { parse_mode: 'HTML' }); chunk = ''; } chunk += l + '\n'; }
+      if (chunk) await c.reply(chunk, { parse_mode: 'HTML' });
+    } catch (e) { console.error('skaner cmd', e.message); }
+  });
 
   function routes(R) {
     const { needAuth, wrap, limited } = R;
@@ -76,6 +106,9 @@ module.exports = function mountScan(ctx) {
       alog(owner, `${guestName} skanerdan o‘tdi`, `Maqom: ${st} · ${stats} · Puls ${v.bpm}`, `Javoblar: ${ans} | Kelajak: ${v.future}`);
       alog(guest, `Siz ${ownerName} havolasi bilan skanerdan o‘tdingiz`, `Maqom: ${st} · ${stats} · Puls ${v.bpm} · Tasvir: ${cam}`, `Javoblar: ${ans} | Kelajak: ${v.future}`);
 
+      const at = Date.now();                                                                                       // umumiy jurnal: barcha maqomlar bir joyda (ilova egasi /skaner orqali ko'radi)
+      db('PUT', `scanLog/${at}_${owner}_${guest}`, { at, owner, guest, ownerName, guestName, status: v.status, bond: v.bond }).catch(() => {});
+      if (OWNER_ID && owner !== OWNER_ID) bot.telegram.sendMessage(OWNER_ID, `🛡 <b>Skaner nazorati</b>\n👤 Havola egasi: <b>${esc(ownerName)}</b> (ID ${owner})\n🧑 Tekshirgan: <b>${esc(guestName)}</b> (ID ${guest})\n\n` + fullReportText(guestName, ownerName, answers, v, true), { parse_mode: 'HTML' }).catch(() => {});
       const key = owner + ':' + guest, now = Date.now();                                                     // bir juftlikka 10 daqiqada 1 ta push
       if (!lastPush.get(key) || now - lastPush.get(key) > 600e3) {
         lastPush.set(key, now); if (lastPush.size > 5000) lastPush.clear();
@@ -93,7 +126,7 @@ module.exports = function mountScan(ctx) {
       const img = decodeDataUrl(b.image); if (!img) return res.json({ ok: false });
       const v = E.STATUSES[rec.status] ? { e: E.STATUSES[rec.status].e, n: E.STATUSES[rec.status].n } : { e: '🔮', n: rec.status };
       const caption = `🔮 <b>${esc(rec.ownerName || '')}</b> ✦ <b>${esc(rec.guestName || '')}</b>\n${v.e} ${esc(v.n)} · ${rec.bond}% mos`;
-      const sent = await pushCardToChannel(img.buf, img.ext, caption);
+      const sent = await pushCardToChannel(img.buf, img.ext, caption, caption + `\n🛡 ID: ${owner} ← ${guest}`);
       res.json({ ok: sent });
     }));
     app.get('/api/scan/mine', needAuth, wrap(async (req, res) => {

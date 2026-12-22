@@ -163,7 +163,7 @@ bot.command('qala', async ctx => {
 
 /* ---------- WEB ---------- */
 const app = express();
-app.use(express.json({ limit: '12mb' }));  // 🔮 skaner kartochkasi (rasm) uchun kattalashtirildi
+app.use(express.json({ limit: '10mb' }));  // 🔮 skaner kartochkasi (rasm) uchun kattalashtirildi
 /* ===== Aqlli arxiv: mavjud endpointlar javobidan keyin harakatlarni arxivga yozadi (ularni o'zgartirmaydi) ===== */
 const archive = require('./server-archive')({ app, db, bot, esc, getDB: () => DB, AUTHQ2, ADMIN_ID: process.env.ADMIN_ID, token: TOKEN });
 app.use(archive.intercept);
