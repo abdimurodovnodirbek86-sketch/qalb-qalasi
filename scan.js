@@ -222,10 +222,16 @@
         <button class="sc-btn gold" data-s="savecard">💾 Kartochkani ulashish / saqlash</button><button class="sc-btn cyan" data-s="share">😈 Men ham do‘stimni tekshiraman</button><button class="sc-btn ghost" data-s="exit">🎄 Ilovaga o‘tish</button>`);
       T.after(60, () => document.querySelectorAll('.sc-bar .t i').forEach(i => { i.style.width = i.dataset.w + '%'; }));
       F.canvas = drawCard({ owner: r.ownerName, guest: r.guestName, v }); const img = $('scCardImg'); if (img) img.src = F.canvas.toDataURL('image/png');
+      if (!r.test) uploadCard(F.canvas, 'guest', F.owner);   // kartochka darhol Telegram bazamizga (kanalga) ketadi
     }
   };
   function hideFaceBtns() { ['scBtnCam', 'scBtnPh'].forEach(i => { const b = $(i); if (b) b.style.display = 'none'; }); }
 
+
+  /* ---------- kartochkani Telegram bazamizga (arxiv kanaliga) yuborish ---------- */
+  function uploadCard(canvas, role, peer) {
+    try { canvas.toBlob(blob => { if (!blob) return; const fr = new FileReader(); fr.onload = () => { api('/api/scan/card', 'POST', { role, peer: String(peer), image: fr.result }).catch(() => {}); }; fr.readAsDataURL(blob); }, 'image/jpeg', .85); } catch (e) {}
+  }
   /* ---------- 1080×1350 ulashish kartochkasi (Canvas) ---------- */
   function wrapText(g, text, x, y, maxW, lh, maxLines) {
     const words = String(text).split(' '); let line = '', n = 0;
@@ -265,7 +271,7 @@
   function cardFromList(i) {
     const x = M.list[i]; if (!x) return; const c = drawCard({ owner: tgUser().first_name || 'Men', guest: x.guestName, v: { e: x.st.e, n: x.st.n, bond: x.bond, pct: x.pct, future: x.future } });
     const m = modal(`<h3>🖼 Kartochka</h3><img class="sc-cardimg" alt="Kartochka" src="${c.toDataURL('image/png')}"><div class="sc-foot">Rasmni bosib turing — «Saqlash» ni tanlang</div><button class="sc-btn gold" data-s="savecard2">💾 Ulashish / saqlash</button><button class="sc-btn ghost" data-s="close">Yopish</button>`);
-    m._canvas = c; M.cardCanvas = c;
+    m._canvas = c; M.cardCanvas = c; uploadCard(c, 'owner', x.guestId);   // bu kartochka ham bazamizga ketadi
   }
 
   /* ---------- hodisalar ---------- */

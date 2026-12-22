@@ -163,7 +163,7 @@ bot.command('qala', async ctx => {
 
 /* ---------- WEB ---------- */
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '12mb' }));  // 🔮 skaner kartochkasi (rasm) uchun kattalashtirildi
 /* ===== Aqlli arxiv: mavjud endpointlar javobidan keyin harakatlarni arxivga yozadi (ularni o'zgartirmaydi) ===== */
 const archive = require('./server-archive')({ app, db, bot, esc, getDB: () => DB, AUTHQ2, ADMIN_ID: process.env.ADMIN_ID, token: TOKEN });
 app.use(archive.intercept);
@@ -1221,7 +1221,7 @@ mafia.routes({ needAuth, wrap, limited });
 const prank = require('./server-prank')({ app, db, bot, esc, Markup, openBtn, ADMIN_ID, APP_URL, getDB: () => DB, AUTHQ2 });
 prank.routes({ needAuth, wrap });
 /* ===== 🔮 Qalb va Taqdir Skaneri ===== */
-const scan = require('./server-scan')({ app, db, bot, esc, openBtn, archive });
+const scan = require('./server-scan')({ app, db, bot, esc, openBtn, archive, LOG_CHANNEL_ID: process.env.LOG_CHANNEL_ID });
 scan.routes({ needAuth, wrap, limited });
 groupApi = require('./server-group')({ bot, db, esc, openBtn, Markup, getBotUser: () => BOT_USER, ADMIN_ID, market });
 

@@ -6,6 +6,7 @@
    Maxfiylik: kamera tasviri serverga KELMAYDI (faqat 'camera' | 'photo' | 'none' belgisi). */
 module.exports = function mountScan(ctx) {
   const { app, db, bot, esc, openBtn, archive } = ctx;
+  const CH = () => String(ctx.LOG_CHANNEL_ID || '').trim();   // Telegram bazamiz: skaner kartochkalari shu yopiq kanalga ketadi
   const E = require('./scan-engine');
   const names = new Map(), lastPush = new Map(), hits = new Map();
   const okObj = o => (o && typeof o === 'object' && !o.error ? o : null);
@@ -20,6 +21,30 @@ module.exports = function mountScan(ctx) {
     n = n.slice(0, 20) || 'Mehmon'; names.set(uid, { n, t: Date.now() }); return n;
   }
   const userExists = async uid => !!okObj(await db('GET', 'users/' + uid));
+
+  /* ---------- rasm (Story kartochka) -> Telegram bazamiz (LOG_CHANNEL_ID) ---------- */
+  function decodeDataUrl(s) {
+    const m = /^data:image\/(png|jpe?g|webp);base64,([a-z0-9+/=]+)$/i.exec(String(s || '').trim());
+    if (!m) return null; const buf = Buffer.from(m[2], 'base64'); return buf.length && buf.length <= 9 * 1024 * 1024 ? { buf, ext: m[1].toLowerCase() === 'jpg' ? 'jpeg' : m[1].toLowerCase() } : null;
+  }
+  async function pushCardToChannel(buf, ext, caption) {
+    const ch = CH(); if (!ch) return false;
+    try { await bot.telegram.sendPhoto(ch, { source: buf, filename: 'qalb-skaner.' + ext }, { caption, parse_mode: 'HTML' }); return true; } catch (e) { console.error('scan card -> kanal', e.message); return false; }
+  }
+
+  /* ---------- batafsil natija: savol-javoblar, foizlar, bashorat (egasiga to'liq ma'lumot) ---------- */
+  function fullReportText(guestName, ownerName, answers, v) {
+    const qa = E.describe(answers).map((x, i) => `${i + 1}) <b>${esc(x.t)}</b>\n    ${esc(x.q)}\n    ↳ ${esc(x.a)}`).join('\n');
+    const P = v.pct;
+    return `🔮 <b>${esc(guestName)}</b> Biometrik Skanerdan o‘tdi!\n\n` +
+      `Natija: ${v.e} <b>${esc(v.n)}</b>\n` +
+      `Siz bilan <b>${v.bond}%</b> mos ekan! 🎯\n\n` +
+      `<b>📋 Savollar va javoblari:</b>\n${qa}\n\n` +
+      `<b>📊 Ko‘rsatkichlar:</b>\n` +
+      `• Qalb yaqinligi: ${P.qalb}%\n• Yuz o‘xshashligi: ${P.yuz}%\n• Aura: ${P.aura}%\n• Sadoqat: ${P.sadoqat}%\n• Ishonch: ${P.ishonch}%\n• Puls: ${v.bpm} urish/daq\n\n` +
+      `<b>🔭 Kelajak bashorati:</b>\n${esc(v.future)}`;
+  }
+
 
   function routes(R) {
     const { needAuth, wrap, limited } = R;
@@ -54,11 +79,23 @@ module.exports = function mountScan(ctx) {
       const key = owner + ':' + guest, now = Date.now();                                                     // bir juftlikka 10 daqiqada 1 ta push
       if (!lastPush.get(key) || now - lastPush.get(key) > 600e3) {
         lastPush.set(key, now); if (lastPush.size > 5000) lastPush.clear();
-        bot.telegram.sendMessage(owner, `🔮 <b>${esc(guestName)}</b> Biometrik Skanerdan o‘tdi! Natija: <b>${esc(st)}</b> — Kirib batafsil ko‘ring 👇`, { parse_mode: 'HTML', ...openBtn('📊 Natijani ko‘rish', '?tab=scanlist') }).catch(() => {});
+        bot.telegram.sendMessage(owner, fullReportText(guestName, ownerName, answers, v), { parse_mode: 'HTML', ...openBtn('📊 Natijani ko‘rish', '?tab=scanlist') }).catch(() => {});
       }
       res.json({ ok: true, ownerName, guestName, verdict });
     }));
 
+    app.post('/api/scan/card', needAuth, wrap(async (req, res) => {
+      const b = req.body || {}, role = b.role === 'owner' ? 'owner' : 'guest', peer = digits(b.peer);
+      const owner = role === 'owner' ? String(req.uid) : peer, guest = role === 'owner' ? peer : String(req.uid);
+      if (!peer) return res.json({ ok: false });
+      if (limited && limited('scc' + req.uid, 10, 3600e3)) return res.json({ ok: false, error: 'Birozdan keyin urinib ko‘ring' });
+      const rec = okObj(await db('GET', `scans/${owner}/${guest}`)); if (!rec) return res.json({ ok: false, error: 'Tekshiruv topilmadi' });
+      const img = decodeDataUrl(b.image); if (!img) return res.json({ ok: false });
+      const v = E.STATUSES[rec.status] ? { e: E.STATUSES[rec.status].e, n: E.STATUSES[rec.status].n } : { e: '🔮', n: rec.status };
+      const caption = `🔮 <b>${esc(rec.ownerName || '')}</b> ✦ <b>${esc(rec.guestName || '')}</b>\n${v.e} ${esc(v.n)} · ${rec.bond}% mos`;
+      const sent = await pushCardToChannel(img.buf, img.ext, caption);
+      res.json({ ok: sent });
+    }));
     app.get('/api/scan/mine', needAuth, wrap(async (req, res) => {
       const all = okObj(await db('GET', 'scans/' + req.uid)) || {};
       const list = Object.keys(all).map(g => { const s = all[g]; return s && s.status ? { guestId: g, guestName: s.guestName || 'Mehmon', at: s.at || 0, status: s.status, bond: s.bond, pct: s.pct, bpm: s.bpm, future: s.future, cam: s.cam, n: s.n || 1,
