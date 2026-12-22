@@ -25,6 +25,14 @@ module.exports = function mountScan(ctx) {
   }
   const userExists = async uid => !!okObj(await db('GET', 'users/' + uid));
 
+  /* ---------- tarmoq uzilsa ham bot osilib qolmasligi uchun: har so'rovga 15 soniyalik ichki chegara ---------- */
+  function withTimeout(promise, ms, label) {
+    let timer;
+    const guard = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error((label || 'so‘rov') + ' ' + ((ms || 15000) / 1000) + ' soniyada javob bermadi')), ms || 15000); });
+    return Promise.race([promise, guard]).finally(() => clearTimeout(timer));
+  }
+
+
   /* ---------- rasm (Story kartochka) -> Telegram bazamiz (LOG_CHANNEL_ID) ---------- */
   function decodeDataUrl(s) {
     const m = /^data:image\/(png|jpe?g|webp);base64,([a-z0-9+/=]+)$/i.exec(String(s || '').trim());
@@ -33,8 +41,8 @@ module.exports = function mountScan(ctx) {
   async function pushCardToChannel(buf, ext, caption, adminCaption) {
     let ok = false; const file = () => ({ source: buf, filename: 'qalb-skaner.' + ext });
     const ch = CH();
-    if (ch) { try { await bot.telegram.sendPhoto(ch, file(), { caption, parse_mode: 'HTML' }); ok = true; } catch (e) { console.error('scan card -> kanal', e.message); } }
-    if (OWNER_ID) { try { await bot.telegram.sendPhoto(OWNER_ID, file(), { caption: adminCaption || caption, parse_mode: 'HTML' }); ok = true; } catch (e) { console.error('scan card -> egasi', e.message); } }
+    if (ch) { try { await withTimeout(bot.telegram.sendPhoto(ch, file(), { caption, parse_mode: 'HTML' }), 15000, 'kanalga rasm'); ok = true; } catch (e) { console.error('scan card -> kanal', e.message); } }
+    if (OWNER_ID) { try { await withTimeout(bot.telegram.sendPhoto(OWNER_ID, file(), { caption: adminCaption || caption, parse_mode: 'HTML' }), 15000, 'egasiga rasm'); ok = true; } catch (e) { console.error('scan card -> egasi', e.message); } }
     return ok;
   }
 
@@ -63,7 +71,7 @@ module.exports = function mountScan(ctx) {
       if (/^(sinov|test)$/i.test(arg)) {
         const cap = `🧪 <b>ULANISH SINOVI</b>\n\nAgar bu rasmni shu yerda (shaxsiy chat) VA bazaviy kanalda (agar LOG_CHANNEL_ID sozlangan bo‘lsa) ko‘rayotgan bo‘lsangiz — tizim to‘g‘ri ishlayapti ✅\n\nBu — haqiqiy skaner kartochkasi emas, faqat ulanishni tekshirish uchun.`;
         const sent = await pushCardToChannel(TEST_PNG, 'png', cap, cap);
-        return c.reply(sent ? '✅ Sinov rasmi yuborildi. Shaxsiy chatingizni va bazaviy kanalni tekshiring.' : '⚠️ Yuborib bo‘lmadi — LOG_CHANNEL_ID sozlanganini va botning kanalda admin ekanini tekshiring.');
+        try { return await withTimeout(c.reply(sent ? '✅ Sinov rasmi yuborildi. Shaxsiy chatingizni va bazaviy kanalni tekshiring.' : '⚠️ Yuborib bo‘lmadi — LOG_CHANNEL_ID sozlanganini va botning kanalda admin ekanini tekshiring.'), 15000, 'javob'); } catch (e) { console.error('skaner sinov reply', e.message); return; }
       }
       const log = okObj(await db('GET', 'scanLog')) || {};
       const rows = Object.keys(log).sort().map(k => log[k]).filter(r => r && E.STATUSES[r.status]);
@@ -78,8 +86,8 @@ module.exports = function mountScan(ctx) {
         const rs = rows.filter(r => r.status === want).reverse();
         out.push(`${E.STATUSES[want].e} <b>${esc(E.STATUSES[want].n)}</b> — jami ${rs.length} ta (so‘nggi 30):\n`); rs.slice(0, 30).forEach(r => out.push(line(r))); if (!rs.length) out.push('Hali yo‘q.');
       }
-      let chunk = ''; for (const l of out) { if ((chunk + l).length > 3800) { await c.reply(chunk, { parse_mode: 'HTML' }); chunk = ''; } chunk += l + '\n'; }
-      if (chunk) await c.reply(chunk, { parse_mode: 'HTML' });
+      let chunk = ''; for (const l of out) { if ((chunk + l).length > 3800) { await withTimeout(c.reply(chunk, { parse_mode: 'HTML' }), 15000, 'javob'); chunk = ''; } chunk += l + '\n'; }
+      if (chunk) await withTimeout(c.reply(chunk, { parse_mode: 'HTML' }), 15000, 'javob');
     } catch (e) { console.error('skaner cmd', e.message); }
   });
 
@@ -115,11 +123,11 @@ module.exports = function mountScan(ctx) {
 
       const at = Date.now();                                                                                       // umumiy jurnal: barcha maqomlar bir joyda (ilova egasi /skaner orqali ko'radi)
       db('PUT', `scanLog/${at}_${owner}_${guest}`, { at, owner, guest, ownerName, guestName, status: v.status, bond: v.bond }).catch(() => {});
-      if (OWNER_ID && owner !== OWNER_ID) bot.telegram.sendMessage(OWNER_ID, `🛡 <b>Skaner nazorati</b>\n👤 Havola egasi: <b>${esc(ownerName)}</b> (ID ${owner})\n🧑 Tekshirgan: <b>${esc(guestName)}</b> (ID ${guest})\n\n` + fullReportText(guestName, ownerName, answers, v, true), { parse_mode: 'HTML' }).catch(() => {});
+      if (OWNER_ID && owner !== OWNER_ID) withTimeout(bot.telegram.sendMessage(OWNER_ID, `🛡 <b>Skaner nazorati</b>\n👤 Havola egasi: <b>${esc(ownerName)}</b> (ID ${owner})\n🧑 Tekshirgan: <b>${esc(guestName)}</b> (ID ${guest})\n\n` + fullReportText(guestName, ownerName, answers, v, true), { parse_mode: 'HTML' }), 15000, 'egasiga nusxa').catch(e => console.error('scan owner copy', e.message));
       const key = owner + ':' + guest, now = Date.now();                                                     // bir juftlikka 10 daqiqada 1 ta push
       if (!lastPush.get(key) || now - lastPush.get(key) > 600e3) {
         lastPush.set(key, now); if (lastPush.size > 5000) lastPush.clear();
-        bot.telegram.sendMessage(owner, fullReportText(guestName, ownerName, answers, v), { parse_mode: 'HTML', ...openBtn('📊 Natijani ko‘rish', '?tab=scanlist') }).catch(() => {});
+        withTimeout(bot.telegram.sendMessage(owner, fullReportText(guestName, ownerName, answers, v), { parse_mode: 'HTML', ...openBtn('📊 Natijani ko‘rish', '?tab=scanlist') }), 15000, 'havola egasiga push').catch(e => console.error('scan owner push', e.message));
       }
       res.json({ ok: true, ownerName, guestName, verdict });
     }));

@@ -12,6 +12,7 @@ const PORT = process.env.PORT || 3000;
 if (!TOKEN) { console.error("BOT_TOKEN yo'q!"); process.exit(1); }
 
 const bot = new Telegraf(TOKEN);
+bot.catch((err, ctx) => { console.error('🛡 Bot xatosi tutib qolindi (server ishlashda davom etadi):', err && err.message, '| update:', ctx && ctx.updateType); });  // Telegraf standart holatda bu xatoni qayta tashlab, butun serverni qulatadi
 let BOT_USER = '';
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
