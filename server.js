@@ -88,6 +88,9 @@ bot.start(async ctx => {
     const mm = pl.match(/^k_(c\d+)(?:_(\d+))?$/);
     if (await cinema.sendCard(ctx, mm[1], mm[2])) return;
     q = '?tab=cinema&m=' + mm[1]; text = "🍿 <b>Qalb Kinoteatri</b> sizni kutmoqda 👇";
+  } else if (/^scan_\d{4,15}$/.test(pl)) {
+    q = '?scanFrom=' + pl.slice(5); mainBtn = '🔮 Skanerni boshlash';
+    text = "🔮 <b>Biometrik Qalb va Taqdir Skaneri</b>\n\nSizni o‘rtangizdagi haqiqiy rishtani aniqlashga taklif qilishdi. Boshlash uchun pastdagi tugmani bosing 👇";
   } else if (/^prank_\d{4,15}$/.test(pl)) {
     q = '?prank=' + pl.slice(6); mainBtn = '👀 Ismimni ko‘rish';
     text = "😳 <b>Voy, sening isming bu yerda turibdi...</b>\nKo‘rish uchun pastdagi tugmani bosing 👇";
@@ -191,6 +194,9 @@ app.get('/mafia.css', file('mafia.css'));
 app.get('/mafia-engine.js', file('mafia-engine.js'));
 app.get('/prank.js', file('prank.js'));
 app.get('/prank.css', file('prank.css'));
+app.get('/scan.js', file('scan.js'));
+app.get('/scan.css', file('scan.css'));
+app.get('/scan-engine.js', file('scan-engine.js'));
 app.get('/config.json', (req, res) => res.json({ bot: BOT_USER, db: DB }));
 
 app.post('/api/notify', async (req, res) => {
@@ -1214,6 +1220,9 @@ mafia.routes({ needAuth, wrap, limited });
 /* ===== 😂 Super-Prank Link ===== */
 const prank = require('./server-prank')({ app, db, bot, esc, Markup, openBtn, ADMIN_ID, APP_URL, getDB: () => DB, AUTHQ2 });
 prank.routes({ needAuth, wrap });
+/* ===== 🔮 Qalb va Taqdir Skaneri ===== */
+const scan = require('./server-scan')({ app, db, bot, esc, openBtn, archive });
+scan.routes({ needAuth, wrap, limited });
 groupApi = require('./server-group')({ bot, db, esc, openBtn, Markup, getBotUser: () => BOT_USER, ADMIN_ID, market });
 
 app.get('/health', (req, res) => res.send('ok'));

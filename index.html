@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="/cinema.css">
 <link rel="stylesheet" href="/mafia.css">
 <link rel="stylesheet" href="/prank.css">
+<link rel="stylesheet" href="/scan.css">
 </head>
 <body data-theme="night">
 <noscript>Ilova ishlashi uchun JavaScript yoqilgan bo'lishi kerak.</noscript>
@@ -557,6 +558,7 @@
     <div class="menu-grid">
       <button onclick="document.querySelector('#nav [data-go=rank]').click()"><i>👑</i><span>Reyting</span></button>
       <button onclick="document.querySelector('#nav [data-go=chats]').click()"><i>💬</i><span>Chat</span></button>
+      <button id="menuScan"><i>🔮</i><span>Qalb va Taqdir Skaneri</span></button>
       <button id="menuPrank"><i>😈</i><span>Do‘stni Qo‘rqitish (Prank Link)</span></button>
       <button data-open="letters"><i>💌</i><span data-i18n="menu.letters">Maktublar</span></button>
       <button data-open="passport"><i>🪪</i><span data-i18n="menu.passport">Qalb Pasporti</span></button>
@@ -855,5 +857,7 @@
 <script src="/mafia-engine.js"></script>
 <script src="/mafia.js"></script>
 <script src="/prank.js"></script>
+<script src="/scan-engine.js"></script>
+<script src="/scan.js"></script>
 </body>
 </html>
