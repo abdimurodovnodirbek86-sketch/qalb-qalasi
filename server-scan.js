@@ -59,9 +59,10 @@ module.exports = function mountScan(ctx) {
     const send = (chatId, cap) => url
       ? bot.telegram.sendPhoto(chatId, { url }, { caption: cap, parse_mode: 'HTML' })
       : bot.telegram.sendPhoto(chatId, { source: buf, filename: 'qalb-skaner.' + ext }, { caption: cap, parse_mode: 'HTML' });
-    const jobs = [];                                                                   // kanal va egasiga BARAVAR (parallel) yuboriladi
-    if (CH()) jobs.push(withRetry(() => send(CH(), caption), 'kanalga rasm').then(() => { ok = true; }).catch(e => console.error('scan card -> kanal', e.message)));
-    if (OWNER_ID) jobs.push(withRetry(() => send(OWNER_ID, adminCaption || caption), 'egasiga rasm').then(() => { ok = true; }).catch(e => console.error('scan card -> egasi', e.message)));
+    const jobs = [];                                                                   // kanal va egasiga BARAVAR (parallel) yuboriladi; bu funksiya endi ORQA FONDA chaqiriladi,
+    const LONG = 65000;                                                                 // shuning uchun Render bepul tarifi uyg'onishi (50+ soniya) uchun yetarli vaqt beramiz
+    if (CH()) jobs.push(withTimeout(() => send(CH(), caption), LONG, 'kanalga rasm').then(() => { ok = true; }).catch(e => console.error('scan card -> kanal', e.message)));
+    if (OWNER_ID) jobs.push(withTimeout(() => send(OWNER_ID, adminCaption || caption), LONG, 'egasiga rasm').then(() => { ok = true; }).catch(e => console.error('scan card -> egasi', e.message)));
     await Promise.all(jobs);
     return ok;
   }
@@ -90,8 +91,11 @@ module.exports = function mountScan(ctx) {
       const arg = String((c.message && c.message.text) || '').split(/\s+/)[1] || '', want = ALIAS[arg.toLowerCase()] || '';
       if (/^(sinov|test)$/i.test(arg)) {
         const cap = `🧪 <b>ULANISH SINOVI</b>\n\nAgar bu rasmni shu yerda (shaxsiy chat) VA bazaviy kanalda (agar LOG_CHANNEL_ID sozlangan bo‘lsa) ko‘rayotgan bo‘lsangiz — tizim to‘g‘ri ishlayapti ✅\n\nBu — haqiqiy skaner kartochkasi emas, faqat ulanishni tekshirish uchun.`;
-        const sent = await pushCardToChannel(TEST_PNG, 'png', cap, cap);
-        try { return await withRetry(() => c.reply(sent ? '✅ Sinov rasmi yuborildi. Shaxsiy chatingizni va bazaviy kanalni tekshiring.' : '⚠️ Yuborib bo‘lmadi — tarmoq javob bermadi. Render bepul tarifida instance yangi uyg‘ongan bo‘lishi mumkin, 1-2 daqiqadan keyin qayta urinib ko‘ring.'), 'javob'); } catch (e) { console.error('skaner sinov reply', e.message); return; }
+        withRetry(() => c.reply('⏳ Sinov boshlandi… Render bepul tarifida instance endigina uyg‘ongan bo‘lsa, rasm kelishi 30–60 soniya vaqt olishi mumkin. Natijani shu yerga alohida xabar bilan yuboraman, kuting 🙏'), 'javob').catch(() => {});
+        pushCardToChannel(TEST_PNG, 'png', cap, cap)                                      // ORQA FONDA: buyruq darhol tugaydi, bot "osilib" qolmaydi
+          .then(sent => withRetry(() => c.reply(sent ? '✅ Sinov rasmi yuborildi. Shaxsiy chatingizni va bazaviy kanalni tekshiring.' : '⚠️ 65 soniyadan keyin ham yuborib bo‘lmadi. LOG_CHANNEL_ID sozlanganini, botning kanalda admin ekanini va APP_URL to‘g‘ri ekanini tekshiring.'), 'javob'))
+          .catch(e => { console.error('skaner sinov bg', e.message); c.reply('⚠️ Kutilmagan xatolik: ' + e.message).catch(() => {}); });
+        return;
       }
       const log = okObj(await db('GET', 'scanLog')) || {};
       const rows = Object.keys(log).sort().map(k => log[k]).filter(r => r && E.STATUSES[r.status]);
@@ -166,8 +170,8 @@ module.exports = function mountScan(ctx) {
       const img = decodeDataUrl(b.image); if (!img) return res.json({ ok: false });
       const v = E.STATUSES[rec.status] ? { e: E.STATUSES[rec.status].e, n: E.STATUSES[rec.status].n } : { e: '🔮', n: rec.status };
       const caption = `🔮 <b>${esc(rec.ownerName || '')}</b> ✦ <b>${esc(rec.guestName || '')}</b>\n${v.e} ${esc(v.n)} · ${rec.bond}% mos`;
-      const sent = await pushCardToChannel(img.buf, img.ext, caption, caption + `\n🛡 ID: ${owner} ← ${guest}`);
-      res.json({ ok: sent });
+      res.json({ ok: true, queued: true });                                            // darhol javob: client javobni kutmaydi, rasm orqa fonda ketadi
+      pushCardToChannel(img.buf, img.ext, caption, caption + `\n🛡 ID: ${owner} ← ${guest}`).catch(e => console.error('scan card bg', e.message));
     }));
     app.get('/api/scan/mine', needAuth, wrap(async (req, res) => {
       const all = okObj(await db('GET', 'scans/' + req.uid)) || {};
