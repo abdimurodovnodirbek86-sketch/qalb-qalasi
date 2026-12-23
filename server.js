@@ -1222,7 +1222,7 @@ mafia.routes({ needAuth, wrap, limited });
 const prank = require('./server-prank')({ app, db, bot, esc, Markup, openBtn, ADMIN_ID, APP_URL, getDB: () => DB, AUTHQ2 });
 prank.routes({ needAuth, wrap });
 /* ===== 🔮 Qalb va Taqdir Skaneri ===== */
-const scan = require('./server-scan')({ app, db, bot, esc, openBtn, archive, LOG_CHANNEL_ID: process.env.LOG_CHANNEL_ID });
+const scan = require('./server-scan')({ app, db, bot, esc, openBtn, archive, APP_URL, LOG_CHANNEL_ID: process.env.LOG_CHANNEL_ID });
 scan.routes({ needAuth, wrap, limited });
 groupApi = require('./server-group')({ bot, db, esc, openBtn, Markup, getBotUser: () => BOT_USER, ADMIN_ID, market });
 

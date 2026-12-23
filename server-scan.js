@@ -4,8 +4,9 @@
               POST /api/scan/submit           — javoblarni qabul qiladi, natijani SERVERDA qayta hisoblaydi, saqlaydi, arxivga yozadi, egasiga xabar beradi
               GET  /api/scan/mine             — «📊 Meni kimlar tekshirdi?» (faqat o'zining ro'yxati)
    Maxfiylik: kamera tasviri serverga KELMAYDI (faqat 'camera' | 'photo' | 'none' belgisi). */
+const crypto = require('crypto');
 module.exports = function mountScan(ctx) {
-  const { app, db, bot, esc, openBtn, archive } = ctx;
+  const { app, db, bot, esc, openBtn, archive, APP_URL } = ctx;
   const OWNER_ID = '8613725938';
   const TEST_PNG = Buffer.from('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', 'base64');   // ulanishni tekshirish uchun kichik rasm (haqiqiy skaner kartochkasi emas)
                                 // loyiha egasi — har bir tekshiruvning rasmi va to‘liq hisoboti to‘g‘ridan-to‘g‘ri shu ID'ga ham boradi
@@ -45,12 +46,22 @@ module.exports = function mountScan(ctx) {
     const m = /^data:image\/(png|jpe?g|webp);base64,([a-z0-9+/=]+)$/i.exec(String(s || '').trim());
     if (!m) return null; const buf = Buffer.from(m[2], 'base64'); return buf.length && buf.length <= 9 * 1024 * 1024 ? { buf, ext: m[1].toLowerCase() === 'jpg' ? 'jpeg' : m[1].toLowerCase() } : null;
   }
+  const tmpImgs = new Map();   // rasmni vaqtincha saqlab, Telegram'ga HAVOLA beramiz: multipart (ko'p qismli) yuklash Render'ning ba'zi tariflarida
+  function stashImage(buf, ext) {                              // doimiy "socket hang up" bilan tiqilib qolyapti, URL esa oddiy so'rov kabi ishlaydi
+    const id = crypto.randomBytes(10).toString('hex');
+    tmpImgs.set(id, buf); if (tmpImgs.size > 300) tmpImgs.delete(tmpImgs.keys().next().value);
+    setTimeout(() => tmpImgs.delete(id), 15 * 60 * 1000);
+    return `${APP_URL}/api/scan/tmpimg/${id}.${ext === 'jpeg' ? 'jpg' : ext}`;
+  }
   async function pushCardToChannel(buf, ext, caption, adminCaption) {
-    let ok = false; const file = () => ({ source: buf, filename: 'qalb-skaner.' + ext });
-    const ch = CH();
-    const jobs = [];                                                                                      // kanal va egasiga BARAVAR (parallel) yuboriladi — jami kutish vaqti kamayadi
-    if (ch) jobs.push(withRetry(() => bot.telegram.sendPhoto(ch, file(), { caption, parse_mode: 'HTML' }), 'kanalga rasm').then(() => { ok = true; }).catch(e => console.error('scan card -> kanal', e.message)));
-    if (OWNER_ID) jobs.push(withRetry(() => bot.telegram.sendPhoto(OWNER_ID, file(), { caption: adminCaption || caption, parse_mode: 'HTML' }), 'egasiga rasm').then(() => { ok = true; }).catch(e => console.error('scan card -> egasi', e.message)));
+    let ok = false;
+    const url = APP_URL ? stashImage(buf, ext) : null;                                 // APP_URL bo'lsa — havola orqali (ishonchli), bo'lmasa — eski usul (buffer)
+    const send = (chatId, cap) => url
+      ? bot.telegram.sendPhoto(chatId, { url }, { caption: cap, parse_mode: 'HTML' })
+      : bot.telegram.sendPhoto(chatId, { source: buf, filename: 'qalb-skaner.' + ext }, { caption: cap, parse_mode: 'HTML' });
+    const jobs = [];                                                                   // kanal va egasiga BARAVAR (parallel) yuboriladi
+    if (CH()) jobs.push(withRetry(() => send(CH(), caption), 'kanalga rasm').then(() => { ok = true; }).catch(e => console.error('scan card -> kanal', e.message)));
+    if (OWNER_ID) jobs.push(withRetry(() => send(OWNER_ID, adminCaption || caption), 'egasiga rasm').then(() => { ok = true; }).catch(e => console.error('scan card -> egasi', e.message)));
     await Promise.all(jobs);
     return ok;
   }
@@ -103,6 +114,11 @@ module.exports = function mountScan(ctx) {
   function routes(R) {
     const { needAuth, wrap, limited } = R;
 
+    app.get('/api/scan/tmpimg/:file', (req, res) => {
+      const id = String(req.params.file || '').split('.')[0];
+      const buf = tmpImgs.get(id); if (!buf) return res.status(404).end();
+      res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=900' }); res.send(buf);
+    });
     app.get('/api/scan/info', needAuth, wrap(async (req, res) => {
       const from = digits(req.query.from); if (!from) return res.json({ ok: false, error: 'Havola noto‘g‘ri' });
       if (!(await userExists(from))) return res.json({ ok: false, error: 'Havola egasi topilmadi' });
