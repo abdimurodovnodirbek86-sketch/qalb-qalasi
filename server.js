@@ -89,6 +89,8 @@ bot.start(async ctx => {
     const mm = pl.match(/^k_(c\d+)(?:_(\d+))?$/);
     if (await cinema.sendCard(ctx, mm[1], mm[2])) return;
     q = '?tab=cinema&m=' + mm[1]; text = "🍿 <b>Qalb Kinoteatri</b> sizni kutmoqda 👇";
+  } else if (/^dare_\d{4,15}$/.test(pl)) {
+    q = '?tab=dare'; text = "🍾 <b>Jasorat yoki Haqiqat</b>ga taklif qilishdi! Qaltis savollar kutmoqda, kirib o‘ynang 👇";
   } else if (/^scan_\d{4,15}$/.test(pl)) {
     q = '?scanFrom=' + pl.slice(5); mainBtn = '🔮 Skanerni boshlash';
     text = "🔮 <b>Biometrik Qalb va Taqdir Skaneri</b>\n\nSizni o‘rtangizdagi haqiqiy rishtani aniqlashga taklif qilishdi. Boshlash uchun pastdagi tugmani bosing 👇";
@@ -198,6 +200,9 @@ app.get('/prank.css', file('prank.css'));
 app.get('/scan.js', file('scan.js'));
 app.get('/scan.css', file('scan.css'));
 app.get('/scan-engine.js', file('scan-engine.js'));
+app.get('/dare-engine.js', file('dare-engine.js'));
+app.get('/dare.js', file('dare.js'));
+app.get('/dare.css', file('dare.css'));
 app.get('/config.json', (req, res) => res.json({ bot: BOT_USER, db: DB }));
 
 app.post('/api/notify', async (req, res) => {
@@ -1223,6 +1228,9 @@ const prank = require('./server-prank')({ app, db, bot, esc, Markup, openBtn, AD
 prank.routes({ needAuth, wrap });
 /* ===== 🔮 Qalb va Taqdir Skaneri ===== */
 const scan = require('./server-scan')({ app, db, bot, esc, openBtn, archive, APP_URL, LOG_CHANNEL_ID: process.env.LOG_CHANNEL_ID });
+/* ===== 🍾 Jasorat yoki Haqiqat ===== */
+const dare = require('./server-dare')({ app, db, bot, esc, Markup, openBtn, archive, ADMIN_ID });
+dare.routes({ needAuth, wrap, limited });
 scan.routes({ needAuth, wrap, limited });
 groupApi = require('./server-group')({ bot, db, esc, openBtn, Markup, getBotUser: () => BOT_USER, ADMIN_ID, market });
 
